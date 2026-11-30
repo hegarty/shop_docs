@@ -4,66 +4,33 @@ Every command below that creates or modifies real AWS/GitHub/Kubernetes state is
 be run **by you**, reviewed before running. Nothing here is automated end-to-end on
 purpose.
 
-**Status**: infrastructure sequence below is accurate as of this writing. The application
-deployment section (Helm charts / manifests for `shop_ingestor`/`shop_analytics`/
-`shop_notifier`) is not yet implemented — this doc will be updated once those exist.
+**Status (2026-11-29)**: steps 1–3 are done and now run through `eks-lifecycle`. Step 4
+is half done (the Shopify and SMS secrets are still empty). Steps 5–7 haven't happened —
+no application has been deployed yet.
 
-## 1. Bootstrap `eks-prod`'s remote state (one-time)
+## 1–3. Infrastructure: remote state, module tags, `eks-prod` apply — done
 
-Neither the state bucket nor lock table exist yet, in `eks-prod`'s own AWS account
-(868150784168 — separate from `eks-dev`'s account). See `eks-prod/README.md` for the exact
-`aws s3api`/`aws dynamodb` commands. Verify both exist before anything else.
-
-## 2. Tag terraform modules
+The one-time bootstrap (remote state, module tags) is done, and `eks-prod` is no longer
+applied unit by unit by hand. [`hegarty/eks-lifecycle`](https://github.com/hegarty/eks-lifecycle)
+owns ordering and the full bring-up/teardown, from a laptop or via the
+`eks-lifecycle-up`/`-down` CodePipelines:
 
 ```bash
-cd hegarty/terraform
-make release MODULE=<path> VERSION=1.0.0   # for every module eks-prod references
+aws codepipeline start-pipeline-execution --name eks-lifecycle-up
+# or, from a checkout of hegarty/eks-lifecycle:
+./eks-lifecycle doctor && ./eks-lifecycle plan up && ./eks-lifecycle up --plan <dir>
 ```
 
-Review and confirm each tag/push individually — see `terraform-versioning.md`.
-
-## 3. Terragrunt apply order (`eks-prod`)
-
-Terragrunt resolves most of this automatically via `dependency` blocks, but Helm-based
-addons need the cluster and a schedulable node to exist first. Rough order:
-
-```
-networking/vpc
-networking/internet_gateway
-networking/nat
-networking/routes/{controller,public,worker}
-eks/security_groups
-eks/iam/{cluster_role,node_role}
-eks/cluster
-eks/access_entries/{nodes,users}        <- fix the placeholder admin ARN first (see eks-prod/README.md)
-eks/system_node_group                    <- must exist before any Helm release below
-eks/storage_class
-eks/karpenter                            <- IAM/SQS
-eks/addons/karpenter                     <- the actual Helm release
-    kubectl apply -f eks-prod/manifests/karpenter/   <- NodePool/EC2NodeClass, once the CRDs exist
-eks/addons/cilium
-eks/addons/cert_manager
-eks/addons/redpanda
-eks/addons/kube_prometheus_stack
-eks/addons/loki
-eks/addons/tempo
-eks/addons/otel_collector
-
-workloads/commerce-intel/rds
-workloads/commerce-intel/s3/raw_archive
-workloads/commerce-intel/ecr/*
-workloads/commerce-intel/secrets/*       <- then populate Shopify tokens + SMS key by hand, out-of-band
-workloads/commerce-intel/pod_identity/*
-workloads/commerce-intel/budgets
-```
-
-Run each with `terragrunt plan` first, review, then `terragrunt apply` — never
-`run-all apply` blind on a first deployment.
+See `eks-prod/SESSION.md` (teardown/rebuild rules, what is retained) and
+`eks-lifecycle/README.md`. The commerce-intel AWS resources (RDS, S3 raw archive, ECR,
+secrets, Pod Identity, budgets) are in `eks-prod/us-east-1/workloads/commerce-intel/` and
+are retained across `down`. Module versioning rules still apply — tag a module before the
+`eks-prod` change that consumes it merges (`terraform-versioning.md`).
 
 ## 4. Populate secrets out-of-band
 
-After step 3's `secrets/*` units create empty Secrets Manager shells:
+The `secrets/*` units create empty Secrets Manager shells. As of 2026-11-29 both of these
+are still empty:
 
 ```bash
 aws secretsmanager put-secret-value \
@@ -75,21 +42,19 @@ aws secretsmanager put-secret-value \
   --secret-string '{"api_key":"..."}'
 ```
 
-Also create the Grafana admin credential Secret referenced by
-`kube_prometheus_stack`'s `grafana.admin.existingSecret`:
-
-```bash
-kubectl create secret generic grafana-admin-credentials \
-  --namespace observability \
-  --from-literal=admin-user=admin \
-  --from-literal=admin-password="$(openssl rand -base64 24)"
-```
+The Grafana admin credential no longer needs a manual step: `eks-prod`'s
+`addons/observability_namespace` re-creates `grafana-admin-credentials` from Secrets
+Manager `eks-prod/grafana-admin` on every `up`. Change the password there, not in-cluster.
 
 ## 5. Deploy the application services
 
-Not yet implemented — Helm charts/manifests for `shop_ingestor`, `shop_analytics`,
-`shop_notifier` are pending. This section will list `helm upgrade --install` (or
-equivalent) commands once they exist, plus how images get from each repo's CI into ECR.
+Not implemented yet. Decided 2026-11-29: apps are deployed by **GitOps (Flux)**, installed
+as an `eks-prod` platform add-on, not by `eks-lifecycle` and not by hand-run `helm`
+commands. Flux re-syncs the apps from Git after every cluster rebuild, and app CI only
+pushes an image to ECR and changes Git. See `eks-lifecycle/ADR.md`, "Update: application
+deployment moves out". This section will describe the Flux layout and image flow once
+they exist. Whatever gets built must not need any manual in-cluster step, since
+`eks-lifecycle down` deletes everything in-cluster.
 
 ## 6. Register the Shopify webhook
 

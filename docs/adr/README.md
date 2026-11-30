@@ -15,3 +15,4 @@ every choice made.
 - [0010 - Terraform module semantic versioning](0010-terraform-module-versioning.md)
 - [0011 - GitHub repository governance via policy-as-code](0011-github-repo-governance-via-policy-as-code.md)
 - [0012 - Treat Shopify webhooks as change notifications](0012-webhook-as-change-notification.md)
+- [0013 - GitOps app deployment with Flux (credential-free Git path)](0013-gitops-app-deployment-with-flux.md)

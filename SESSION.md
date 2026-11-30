@@ -8,6 +8,11 @@ platform's own architecture and operating status, not anything a future paying c
 shouldn't see (there is currently no customer data in scope, so this is a low-stakes rule
 today, but keep it in mind as tenants are onboarded).
 
+**Last synced: 2026-11-29**, against live AWS (account 868150784168), GitHub, and
+`eks-prod`/`eks-lifecycle`'s own `SESSION.md` files. Before this sync the file was last
+updated 2026-09-20 and had fallen two months behind the infrastructure work. The cluster
+repos keep their own detailed status; this file records only what this platform depends on.
+
 ## What this project is
 
 A Shopify sales analytics and monitoring platform (`commerce-intel`), launching with one
@@ -16,22 +21,21 @@ day one to grow into a multi-tenant commerce-intelligence product. Full architec
 [`docs/architecture.md`](docs/architecture.md). Why things are built the way they are:
 [`docs/adr/`](docs/adr/README.md).
 
-## Repositories — this spans six, not one
+## Repositories
 
 | Repo | Contains | Status |
 |---|---|---|
-| [`hegarty/shop_platform`](https://github.com/hegarty/shop_platform) | Shared Go library | ✅ implemented, pushed, CI green |
-| [`hegarty/shop_ingestor`](https://github.com/hegarty/shop_ingestor) | Webhook receiver, normalization, reconciliation | ✅ implemented, pushed, CI green |
-| [`hegarty/shop_analytics`](https://github.com/hegarty/shop_analytics) | Scheduler + analytics worker framework | ✅ implemented, pushed, CI green |
-| [`hegarty/shop_notifier`](https://github.com/hegarty/shop_notifier) | Notification delivery | ✅ implemented, pushed, CI green (log-only Sender — see Known gaps) |
-| [`hegarty/shop_docs`](https://github.com/hegarty/shop_docs) | This repo — architecture, ADRs, runbook, roadmap | ✅ pushed |
-| [`hegarty/terraform`](https://github.com/hegarty/terraform) (existing personal repo, not `shop_`-prefixed) | Reusable Terraform modules | ✅ pushed, open PR [#4](https://github.com/hegarty/terraform/pull/4) awaiting review/merge |
-| [`hegarty/eks`](https://github.com/hegarty/eks) (existing personal repo, `eks-dev`) | Terragrunt for the personal-lab cluster | ✅ pushed, open PR [#5](https://github.com/hegarty/eks/pull/5) awaiting review/merge |
-| [`hegarty/eks-prod`](https://github.com/hegarty/eks-prod) | Terragrunt for the new shared `eks-prod` cluster | ✅ pushed to `main`, governed |
+| [`hegarty/shop_platform`](https://github.com/hegarty/shop_platform) | Shared Go library | ✅ implemented, CI green |
+| [`hegarty/shop_ingestor`](https://github.com/hegarty/shop_ingestor) | Webhook receiver, normalization, reconciliation | ✅ implemented, CI green, **not deployed** |
+| [`hegarty/shop_analytics`](https://github.com/hegarty/shop_analytics) | Scheduler + analytics worker framework | ✅ implemented, CI green, **not deployed** |
+| [`hegarty/shop_notifier`](https://github.com/hegarty/shop_notifier) | Notification delivery | ✅ implemented, CI green (log-only Sender), **not deployed** |
+| [`hegarty/shop_docs`](https://github.com/hegarty/shop_docs) | This repo — architecture, ADRs, runbook, roadmap | ✅ |
+| [`hegarty/terraform`](https://github.com/hegarty/terraform) | Reusable Terraform modules (shared, not `shop_`-prefixed) | ✅ every module `eks-prod` uses is tagged |
+| [`hegarty/eks-prod`](https://github.com/hegarty/eks-prod) | Terragrunt for the shared `eks-prod` cluster + commerce-intel's AWS resources | ✅ fully applied, live |
+| [`hegarty/eks-lifecycle`](https://github.com/hegarty/eks-lifecycle) | Orchestrator that brings `eks-prod` up/down (CLI + CodePipelines) | ✅ public, in use |
 
-As of 2026-09-20, everything above is committed and pushed. The `terraform` and `eks` PRs
-are deliberately left unmerged — they touch real infrastructure definitions and are
-waiting on the user's review, not on any more work.
+`hegarty/eks` (the personal-lab `eks-dev` cluster) is no longer part of this platform's
+path; its PR #5 merged 2026-09-20.
 
 ## Operating model
 
@@ -40,10 +44,17 @@ Application code (shop_platform, shop_ingestor, shop_analytics, shop_notifier, s
   PR → CI (trufflehog + build required; lint/govulncheck/docker/CodeQL visible, not required)
   → merge (0 required reviews, solo maintainer) → main
 
-Infrastructure (terraform, eks, eks-prod):
-  Claude generates/validates locally (fmt, validate, hclfmt) — NEVER applies.
-  All terraform/terragrunt apply, module tag pushes, and AWS resource creation
-  are run BY THE USER, reviewed first. See docs/deployment.md.
+Infrastructure (terraform, eks-prod, eks-lifecycle):
+  Claude generates/validates locally (fmt, validate, hclfmt, plan) — NEVER applies.
+  Applies run through eks-lifecycle, started by the user, either from a laptop or via the
+  eks-lifecycle-up/-down CodePipelines (which apply eks-prod's main). Tag a terraform
+  module (make release) before the eks-prod change that consumes it merges.
+
+Application deployment (decided 2026-11-29, not built yet):
+  GitOps via Flux, installed as an eks-prod platform add-on. eks-lifecycle stops at
+  "platform ready"; Flux re-syncs the apps from Git after every `up`. App CI only pushes
+  an image and changes Git — it never holds cluster credentials.
+  See eks-lifecycle ADR.md, "Update: application deployment moves out".
 ```
 
 Repository governance (branch protection, required checks, secret scanning, Dependabot,
@@ -54,122 +65,107 @@ CodeQL) is applied via
 default, since this account isn't on GitHub Enterprise). See
 [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md).
 
-## Current state (as of this file's creation, 2026-09-20)
+## Current state (2026-11-29)
 
-- All five `shop_*` repos are implemented, pushed, and passing full CI (not just required
-  checks) on `main`. Zero open PRs, zero open Dependabot alerts, across all five, as of
-  this writing.
-- The full Dependabot backlog (31 PRs across the four Go repos) was merged in one pass on
-  2026-09-20. Doing that surfaced two real, previously-invisible CI bugs (see Known gaps
-  §"Closed this session" for what they were and how they were found) — both are fixed and
-  merged now.
-- `sales.channel.breakdown` (the platform's first, launch-blocking analytics job) is fully
-  implemented and its output is verified byte-for-byte against the original product
-  brief's worked example (Shop $6,842 / Collective $3,412 across 4 partners / 45 orders /
-  AOV $227.87) — see `shop_analytics/internal/jobs/sales_channel_breakdown_test.go`.
-- Shopify Collective channel/partner classification (`shop_ingestor/internal/normalize`)
-  and the money-field derivation (gross/discounts/returns/net/shipping/tax/total) are
-  implemented against Shopify's **current, live-verified** GraphQL Admin API schema — see
-  [`docs/event-model.md`](docs/event-model.md)'s citations. This was explicitly researched
-  during the build, not assumed.
-- `shop_notifier` ships with only a log `Sender` wired up — no real SMS vendor is
-  integrated (deliberate; see that repo's README).
-- The `eks-prod` Terragrunt tree (35 units: networking, EKS, Karpenter, Cilium, Redpanda,
-  self-hosted observability, plus commerce-intel's own RDS/S3/ECR/secrets/Pod Identity) is
-  fully designed, locally `terragrunt hclfmt`-clean, targeting its own AWS account
-  (868150784168, separate from `eks-dev`'s 891377023413), **and now pushed** to a new,
-  governed `hegarty/eks-prod` repo.
-- `hegarty/terraform`'s new/modified modules (`eks/pod_identity`, `eks/karpenter`,
-  `rds-postgres`, `secrets-manager`, `budgets`, plus small additive changes to `ecr`, `s3`,
-  `eks/cluster`, `eks/addons/helm`, `eks/storage_class`, `networking/security_groups`) are
-  written, pass `terraform validate`, and are pushed — stacked onto that repo's existing
-  open PR #4 (see Known gaps for why), not yet merged.
-- No terraform module has ever been tagged (`git tag -l` in that repo is empty) — the
-  `v1.0.0` bootstrap tagging described in
-  [`docs/terraform-versioning.md`](docs/terraform-versioning.md) has not been run yet. Every
-  `eks-prod` Terragrunt unit's `?ref=<module>/v1.0.0` will fail to resolve until this
-  happens, in addition to the module code itself needing to be pushed first.
-- Helm charts/Kubernetes manifests for the three application services, Grafana dashboards,
-  and `CiliumNetworkPolicy` definitions do not exist yet — explicitly deferred ("back
-  burner") at the user's request on 2026-09-20, not forgotten.
+**Application code** — unchanged since 2026-09-20, and still complete for Phase 1:
+- `sales.channel.breakdown` (the first analytics job, required for launch) matches the
+  original brief's worked example exactly (Shop $6,842 / Collective $3,412 across 4
+  partners / 45 orders / AOV $227.87) — see
+  `shop_analytics/internal/jobs/sales_channel_breakdown_test.go`.
+- Shopify Collective classification and money-field derivation in
+  `shop_ingestor/internal/normalize` were built against Shopify's current GraphQL Admin
+  API schema, checked against the live docs — see
+  [`docs/event-model.md`](docs/event-model.md)'s citations.
+- `shop_notifier` has only a log `Sender` (deliberate; see that repo's README).
+
+**Infrastructure** — live, healthy, and rebuilt routinely:
+- `eks-prod` (k8s 1.37) is fully applied: Cilium, cert-manager, Karpenter (spot-first,
+  working), single-broker Redpanda + console, kube-prometheus-stack, Loki, Tempo, OTel
+  Collector, and a per-node `otel-agent` that ships container logs and Kubernetes Events
+  to both Loki (72h) and CloudWatch (30d).
+- commerce-intel's own AWS resources exist: RDS `commerce-intel` (available), the S3 raw
+  archive, ECR repos `commerce-intel/shop-{ingestor,analytics,notifier}`, Secrets
+  Manager entries, Pod Identity roles for each service, and budgets.
+- **The cluster can be thrown away and rebuilt.** `eks-lifecycle down`/`up` (or the
+  `eks-lifecycle-down`/`-up` CodePipelines; their schedules exist but are disabled)
+  destroys and rebuilds the cluster, nodes, NAT and everything in-cluster with no manual
+  steps. RDS, S3, ECR, Secrets Manager, CloudWatch log groups and EBS data volumes are
+  retained. **Consequence for this platform:** nothing deployed may depend on manual
+  in-cluster setup. Anything in-cluster is gone after `down` and must come back by itself.
+- The Grafana admin credential now comes from Secrets Manager `eks-prod/grafana-admin` on
+  every `up`; the old `kubectl create secret` step no longer exists.
+
+**Not done yet:**
+- No app has ever run on the cluster. All three ECR repos are empty, and there are no
+  charts/manifests, `CiliumNetworkPolicy`s, Gateway objects or app dashboards.
+- Flux (the chosen app deploy mechanism) is not installed; `eks-prod` has no unit for it.
+- `commerce-intel/shopify/devmoto` and `commerce-intel/sms-provider` are **empty shells**
+  (no secret version). `shop_ingestor` can't reach Shopify until the first is populated.
 
 ## Known gaps (real, not hypothetical)
 
-1. **Resolved 2026-09-20 (previously the top gap here): the entire infrastructure layer
-   was uncommitted and, for `eks-prod`, not even on GitHub.** For the record, since this
-   was a real risk worth learning from: `terraform`'s new module code and `eks`'s two
-   intentional edits had been sitting as uncommitted working-tree changes since the session
-   that wrote them; `eks-prod` was `git init`'d locally with all 45 files staged but zero
-   commits and no GitHub remote at all — the platform's entire cluster design existed
-   nowhere but one machine's working directory. None of this was a mistake in isolation
-   (Terraform/Terragrunt work is generated and validated locally by design — the user
-   performs all applies), but it went unnoticed for longer than it should have because
-   nothing was tracking cross-repo state until this file started existing. Fixed by
-   committing and pushing all three: `terraform`'s work landed on its existing open PR #4
-   (it modifies the `s3` module that PR itself introduces, so it couldn't cleanly go
-   anywhere else); `eks`'s two fixes got a fresh PR #5 off `main`, kept separate from an
-   unrelated open PR on that repo; `eks-prod` got a new GitHub repo, a bootstrap commit,
-   and the same governance as every other repo here. Both `terraform`#4 and `eks`#5 are
-   still open, deliberately — merging real infrastructure definitions is the user's call.
+1. **Shopify secret not populated.** `commerce-intel/shopify/devmoto` has no value. It
+   needs `admin_api_token` + `webhook_signing_secret`, put in by the user out-of-band
+   (see `docs/deployment.md` §4). This blocks `shop_ingestor`, including running
+   reconciliation as a backfill.
 
-2. **Go directive inconsistency across the four Go repos.** `shop_platform`,
-   `shop_ingestor`, and `shop_analytics` have `go 1.25.0` in `go.mod`; `shop_notifier` has
-   `go 1.25.14`. Harmless (all four build with whatever 1.25.x toolchain is installed,
-   currently 1.25.14 via asdf), but worth converging next time any of them gets a
-   dependency bump, for consistency.
+2. **No app deployment path yet.** The decision is Flux; still to do are the Flux unit in
+   `eks-prod`, where app manifests live, and CI pushing images to ECR.
 
-3. **Closed this session, recorded for the trail**: merging the Dependabot backlog
-   surfaced two real bugs that had been silently broken since the Go 1.23→1.25 bump
-   earlier in the project (for a pgx security fix): (a) `golangci-lint-action` was pinned
-   to a version whose installed binary couldn't parse a `go 1.25` `go.mod`, so `lint` had
-   been failing (uninformatively) on every PR for days; a Dependabot PR bumping that action
-   to v9 fixed it outright. (b) `shop_ingestor` and `shop_analytics`'s Dockerfiles were
-   still pinned to `golang:1.24.13-bookworm`, so their `docker` CI job's `go mod download`
-   had been failing since the same bump. Both fixed via shop_platform#11,
-   shop_ingestor#12, shop_analytics#10 — see [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md)
-   for why neither of these blocked merges the whole time they were broken (by design —
-   `lint`/`docker` are visible, not required, checks).
-
-4. **No real SMS vendor.** `shop_notifier` logs instead of sending. See that repo's
+3. **No real SMS vendor.** `shop_notifier` logs instead of sending. See that repo's
    README/CONTRIBUTING for how to add one behind `vendor.Sender`.
 
-5. **`eks-prod`'s admin access-entry ARN is a placeholder.** `us-east-1/eks/access_entries/users/terragrunt.hcl`
-   has `principal_arn = "arn:aws:iam::868150784168:role/REPLACE_ME_ADMIN_ROLE"` — must be
-   replaced with a real role in that account before `terragrunt apply` there.
+4. **Admission webhooks can't use pod IPs.** Cilium runs in overlay mode, so the EKS
+   control plane can't reach pod IPs. Any validating/mutating webhook an app ships must
+   run `hostNetwork` (cert-manager already does). See `eks-prod/SESSION.md`.
 
-6. **No CiliumNetworkPolicy manifests, no Grafana dashboards, no Helm charts for the three
-   application services.** Deferred by explicit user request (2026-09-20), tracked in
-   `docs/deployment.md` step 5's "not yet implemented" note, not lost track of.
+5. **Apps should log JSON.** The log pipeline is live, but Loki `| json` and CloudWatch
+   Insights fields only work without regexes if the apps write structured JSON to stdout.
+
+6. **Go directive inconsistency across the four Go repos** (still true): `shop_notifier`
+   is `go 1.25.14`, the other three `go 1.25.0`. Harmless; converge on the next bump.
+
+Closed since 2026-09-20, for the trail: infra repos uncommitted (fixed 2026-09-20);
+`terraform`#4/`eks`#5 unmerged (merged 2026-09-20); no module tags (all tagged
+2026-11-28); placeholder admin access-entry ARN (replaced with the real SSO role); remote
+state not bootstrapped (done); Grafana secret created by hand (now from Secrets Manager);
+the Dependabot-surfaced lint/Dockerfile CI bugs (fixed in shop_platform#11,
+shop_ingestor#12, shop_analytics#10).
 
 ## Roadmap / next steps
 
-See [`roadmap/milestones.md`](roadmap/milestones.md) for the full, checkbox-tracked
-breakdown. Immediate next steps:
+See [`roadmap/milestones.md`](roadmap/milestones.md) for the full checklist. Milestone 2
+is done apart from the two secrets; Milestone 3 is the current focus. Immediate next
+steps:
 
-1. Review and merge `terraform` PR #4 and `eks` PR #5 (both open, CI green).
-2. Bootstrap-tag every `terraform` module at `v1.0.0` (`make release MODULE=... VERSION=1.0.0`,
-   prints the tag/push commands for review — see `docs/terraform-versioning.md`).
-3. Bootstrap `eks-prod`'s remote state in AWS account 868150784168 (S3 bucket + DynamoDB
-   lock table — exact commands in `eks-prod/README.md`), then work through
-   `docs/deployment.md`'s Terragrunt apply order.
-4. Build Helm charts/Kubernetes manifests for `shop_ingestor`/`shop_analytics`/
-   `shop_notifier`, `CiliumNetworkPolicy` definitions, and Grafana dashboards (the "back
-   burner" work).
-5. Pick and integrate a real SMS vendor behind `shop_notifier`'s `vendor.Sender`.
-6. Register the real Shopify webhook against the `devmoto` store once `shop_ingestor` is
-   actually deployed and reachable — never before then, and never without the user running
-   that command themselves (see `docs/deployment.md` step 6).
+1. **User:** populate `commerce-intel/shopify/devmoto` (out-of-band, never through
+   Claude).
+2. Install Flux as an `eks-prod` platform add-on and decide where app manifests live.
+3. `shop_ingestor` first — it sits at the start of the pipeline, owns the DB migrations,
+   and is the only service with external ingress. Work: image to ECR, chart/manifests
+   (ServiceAccount for Pod Identity, probes, requests/limits), `CiliumNetworkPolicy`,
+   Gateway route for the webhook. Then run reconciliation to backfill real orders
+   **before** any webhook is registered.
+4. `shop_analytics`, then `shop_notifier` (log-only Sender is fine at first), reusing the
+   ingestor's patterns.
+5. Grafana dashboards, and check that OTel telemetry from the apps actually arrives in
+   Prometheus/Tempo/Loki.
+6. **User decisions:** pick an SMS vendor; register the real Shopify webhook once
+   `shop_ingestor` is deployed and verified healthy (`docs/deployment.md` §6, run by the
+   user, never automated).
 
 ## Where to look for more
 
-- [`roadmap/`](roadmap/README.md) — the original brief this platform was commissioned
-  from (`roadmap/initial-prompt.md`), and its milestone breakdown (`roadmap/milestones.md`).
-  This file (`SESSION.md`) is the volatile day-to-day status; the roadmap is the longer arc.
+- [`roadmap/`](roadmap/README.md) — the original brief (`roadmap/initial-prompt.md`) and
+  its milestone breakdown (`roadmap/milestones.md`).
+- `eks-prod/SESSION.md` and `eks-prod/ROADMAP.md` — cluster-level detail: teardown/rebuild
+  rules, storage, ordering, everything found by running it against live AWS.
+- `eks-lifecycle/SESSION.md` and `ADR.md` — the orchestrator, its pipelines, and the Flux
+  decision.
 - `docs/architecture.md`, `docs/event-model.md`, `docs/database-model.md`,
   `docs/security.md`, `docs/observability.md`, `docs/cost-model.md` — the "why" behind
   everything.
-- `docs/adr/` — one-decision-at-a-time rationale, including the two (0011, 0012) added
-  alongside this file.
-- `docs/deployment.md` — the ordered runbook.
+- `docs/adr/` — one-decision-at-a-time rationale.
+- `docs/deployment.md` — the runbook.
 - Each `shop_*` repo's own `README.md` — service-specific detail this file doesn't
   duplicate.
