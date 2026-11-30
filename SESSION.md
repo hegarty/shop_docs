@@ -29,6 +29,7 @@ day one to grow into a multi-tenant commerce-intelligence product. Full architec
 | [`hegarty/shop_ingestor`](https://github.com/hegarty/shop_ingestor) | Webhook receiver, normalization, reconciliation | ✅ implemented, CI green, **not deployed** |
 | [`hegarty/shop_analytics`](https://github.com/hegarty/shop_analytics) | Scheduler + analytics worker framework | ✅ implemented, CI green, **not deployed** |
 | [`hegarty/shop_notifier`](https://github.com/hegarty/shop_notifier) | Notification delivery | ✅ implemented, CI green (log-only Sender), **not deployed** |
+| [`hegarty/shop_backup`](https://github.com/hegarty/shop_backup) | Daily Shopify backups (products, inventory, customers, orders) to S3, outside EKS — ADR-0015 | 🟡 scaffold, governed; export not built yet |
 | [`hegarty/shop_docs`](https://github.com/hegarty/shop_docs) | This repo — architecture, ADRs, runbook, roadmap | ✅ |
 | [`hegarty/terraform`](https://github.com/hegarty/terraform) | Reusable Terraform modules (shared, not `shop_`-prefixed) | ✅ every module `eks-prod` uses is tagged |
 | [`hegarty/eks-prod`](https://github.com/hegarty/eks-prod) | Terragrunt for the shared `eks-prod` cluster + commerce-intel's AWS resources | ✅ fully applied, live |

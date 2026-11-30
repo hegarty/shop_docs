@@ -17,3 +17,4 @@ every choice made.
 - [0012 - Treat Shopify webhooks as change notifications](0012-webhook-as-change-notification.md)
 - [0013 - GitOps app deployment with Flux (credential-free Git path)](0013-gitops-app-deployment-with-flux.md)
 - [0014 - Shopify webhooks via EventBridge and SQS (supersedes ADR-0003 ingress)](0014-shopify-webhooks-via-eventbridge-and-sqs.md)
+- [0015 - Daily Shopify backups in a dedicated service, outside EKS](0015-daily-shopify-backups.md)
