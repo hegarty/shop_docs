@@ -56,15 +56,21 @@ deployment moves out". This section will describe the Flux layout and image flow
 they exist. Whatever gets built must not need any manual in-cluster step, since
 `eks-lifecycle down` deletes everything in-cluster.
 
-## 6. Register the Shopify webhook
+## 6. Connect Shopify webhooks (EventBridge → SQS)
 
-Only after `shop_ingestor` is actually running and reachable through the Gateway API's
-NLB. Do not create this against production Shopify until the receiver is deployed and
-verified healthy:
+Webhooks are delivered by Shopify to Amazon EventBridge and buffered in SQS
+([ADR-0014](adr/0014-shopify-webhooks-via-eventbridge-and-sqs.md)); there is no HTTPS
+endpoint. All three steps are run by you:
 
-```bash
-# exact command TBD — depends on final ingestor endpoint path and Shopify API version in use
-```
+1. In the custom app's settings, create the EventBridge event source for account
+   868150784168, `us-east-1`.
+2. Apply the `eks-prod` EventBridge/SQS units, which associate the (pending) partner event
+   source with an event bus and route it to the queue.
+3. Create the subscriptions with the GraphQL Admin API (`webhookSubscriptionCreate`, with
+   the EventBridge ARN as the destination).
+
+Unlike an HTTPS endpoint, this can be done before `shop_ingestor` is deployed: events wait
+in SQS (up to 14 days) until it starts consuming.
 
 ## 7. Verify
 

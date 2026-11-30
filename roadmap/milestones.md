@@ -124,7 +124,7 @@ records what this platform depends on.
 
 Deferred on 2026-09-20 until the infrastructure was in place, which it now is. This is
 the current focus. Order: `shop_ingestor` first (it sits at the start of the pipeline,
-owns the DB migrations, and is the only service with external ingress), then
+owns the DB migrations, and is the only service that talks to Shopify), then
 `shop_analytics`, then `shop_notifier`. All three ECR repos exist but are empty — no
 image has been pushed yet.
 
@@ -147,7 +147,10 @@ image has been pushed yet.
       requests/limits)
 - [ ] `CiliumNetworkPolicy` definitions matching the documented communication model
       (default-deny + explicit allow-list per service)
-- [ ] Cilium Gateway API objects for the Shopify webhook's external endpoint
+- [ ] Shopify webhooks via EventBridge → SQS ([ADR-0014](../docs/adr/0014-shopify-webhooks-via-eventbridge-and-sqs.md)):
+      partner event bus association, rule, queue + DLQ in `eks-prod`; replace
+      `shop_ingestor`'s HTTP receiver with an SQS consumer; alert on queue age and DLQ depth.
+      (Replaces the planned Cilium Gateway API endpoint and NLB.)
 - [ ] Apps emit JSON logs, so Loki `| json` and CloudWatch Insights fields work with no
       regexes (the log pipeline itself is already live)
 - [ ] Any admission webhook an app adds must run `hostNetwork`: Cilium runs in overlay

@@ -16,3 +16,4 @@ every choice made.
 - [0011 - GitHub repository governance via policy-as-code](0011-github-repo-governance-via-policy-as-code.md)
 - [0012 - Treat Shopify webhooks as change notifications](0012-webhook-as-change-notification.md)
 - [0013 - GitOps app deployment with Flux (credential-free Git path)](0013-gitops-app-deployment-with-flux.md)
+- [0014 - Shopify webhooks via EventBridge and SQS (supersedes ADR-0003 ingress)](0014-shopify-webhooks-via-eventbridge-and-sqs.md)
