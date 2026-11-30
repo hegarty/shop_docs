@@ -74,7 +74,11 @@ Phase 4: "Do it for me."
 - [x] All four Go repos: unit tests (table-driven where the logic branches on input shape),
       `golangci-lint`, `govulncheck`, Docker images, CI wired to each repo's governance
 
-## Milestone 2 — Infrastructure realized 🟡
+## Milestone 2 — Infrastructure realized 🟡 (all but the two app secrets)
+
+Checked against live AWS (account 868150784168) and GitHub on 2026-11-29. The cluster
+side is tracked in detail in `eks-prod`'s own `SESSION.md`/`ROADMAP.md`; this list only
+records what this platform depends on.
 
 - [x] Design the `eks-prod` Terragrunt tree: networking (single NAT), EKS (pure API auth
       mode), Karpenter (Spot-first), Cilium, cert-manager, Redpanda (single broker),
@@ -87,31 +91,68 @@ Phase 4: "Do it for me."
 - [x] Commit and push all three infrastructure repos (`terraform` PR #4, `eks` PR #5,
       new `eks-prod` repo + bootstrap commit + governance) — done 2026-09-20, after these
       sat local-only long enough to be the platform's biggest risk (see `SESSION.md`)
-- [ ] Merge `terraform` PR #4 and `eks` PR #5 (open, awaiting review — not merged
-      automatically since they touch real infrastructure definitions)
-- [ ] Bootstrap-tag every `terraform` module referenced by `eks-prod` at `v1.0.0`
-      (`make release MODULE=... VERSION=1.0.0` — prints commands, requires explicit
-      confirmation per module)
-- [ ] Bootstrap `eks-prod`'s remote state (S3 bucket + DynamoDB lock table) in AWS account
-      868150784168 — commands in `eks-prod/README.md`
-- [ ] Replace the placeholder admin access-entry ARN in
-      `eks-prod/us-east-1/eks/access_entries/users/terragrunt.hcl`
-- [ ] Work through `docs/deployment.md`'s Terragrunt apply order (networking → EKS →
-      Karpenter/Cilium/addons → commerce-intel workload resources)
-- [ ] Populate Shopify + SMS provider Secrets Manager shells out-of-band; create the
-      Grafana admin credential Kubernetes Secret
+- [x] Merge `terraform` PR #4 and `eks` PR #5 — both merged 2026-09-20
+- [x] Tag every `terraform` module referenced by `eks-prod` — done 2026-11-28 (17 modules
+      at `v1.0.0`, plus `eks/cluster` and `eks/node_group` at `v1.1.0`). Planning all
+      units with `$MODULE_SOURCE` unset, so every module came from GitHub by tag, matched
+      the local-source plans exactly
+- [x] Bootstrap `eks-prod`'s remote state (S3 bucket + DynamoDB lock table)
+- [x] Replace the placeholder admin access-entry ARN — now the real
+      `AWSReservedSSO_org-admin_…` role
+- [x] Apply the full `eks-prod` graph — done 2026-11-27 via
+      [`hegarty/eks-lifecycle`](https://github.com/hegarty/eks-lifecycle), not by hand
+      in `docs/deployment.md`'s old order. Live: EKS (k8s 1.37), Karpenter (spot-first,
+      working), Cilium, cert-manager, single-broker Redpanda + console,
+      kube-prometheus-stack, Loki, Tempo, OTel Collector + per-node `otel-agent` (logs and
+      Kubernetes Events to Loki and CloudWatch), and the commerce-intel resources: RDS
+      `commerce-intel` (available), S3 raw archive, 3 ECR repos, secrets, Pod Identity,
+      budgets
+- [x] Make the cluster disposable — done 2026-11-28/29. `eks-lifecycle down`/`up` (also
+      the `eks-lifecycle-down`/`-up` CodePipelines) rebuild everything in-cluster with no
+      manual steps. RDS, S3, ECR, Secrets Manager and EBS data volumes are retained, so
+      **anything this platform deploys must survive a rebuild with no manual steps**
+- [x] Grafana admin credential — now created automatically from Secrets Manager
+      `eks-prod/grafana-admin` on every `up`; the manual `kubectl create secret` step is
+      gone
+- [ ] Populate `commerce-intel/shopify/devmoto` out-of-band — still an empty shell (no
+      secret version) as of 2026-11-29. **Blocks `shop_ingestor`**, including running
+      reconciliation as a backfill
+- [ ] Populate `commerce-intel/sms-provider` — also empty; only needed once an SMS vendor
+      is picked (Milestone 4)
 
-## Milestone 3 — Kubernetes packaging & observability ⬜
+## Milestone 3 — Kubernetes packaging & observability ⬜ (next)
 
-Explicitly deferred ("back burner") at the user's request on 2026-09-20 — not forgotten,
-just sequenced after infrastructure lands.
+Deferred on 2026-09-20 until the infrastructure was in place, which it now is. This is
+the current focus. Order: `shop_ingestor` first (it sits at the start of the pipeline,
+owns the DB migrations, and is the only service with external ingress), then
+`shop_analytics`, then `shop_notifier`. All three ECR repos exist but are empty — no
+image has been pushed yet.
 
+- [ ] **Flux installed as an `eks-prod` platform add-on** — the deploy mechanism for all
+      three apps. Decided 2026-11-29 (`eks-lifecycle` `ADR.md`, "Update: application
+      deployment moves out"): `eks-lifecycle` owns the platform only, and Flux re-syncs
+      the apps from Git after every `up`. Not built yet: no Flux unit exists in
+      `eks-prod`, and the pipelines' Apps stages are placeholders. Per-app AWS resources
+      (Pod Identity, RDS, S3, ECR, secrets) stay in `eks-prod`
+- [x] Pick where the manifests live — `hegarty/eks-prod-gitops`, Kustomize, Flux syncs it
+      with no credential ([ADR-0013](../docs/adr/0013-gitops-app-deployment-with-flux.md))
+- [ ] GitHub OIDC provider + per-app ECR push-only roles in `eks-prod`
+- [ ] CI (GitHub Actions) pushes `v`-prefixed images to ECR
+      (`commerce-intel/shop-{ingestor,analytics,notifier}`); promotion is a human PR to
+      `eks-prod-gitops` — no credential that can write that repo exists in CI
+- [ ] `eks-lifecycle` teardown deletes app Kustomizations (prune) and waits before
+      destroying Flux — required before the first app that creates a load balancer
 - [ ] Helm charts or manifests for `shop_ingestor`, `shop_analytics`, `shop_notifier`
       (ServiceAccounts, EKS Pod Identity annotations, health probes, resource
       requests/limits)
 - [ ] `CiliumNetworkPolicy` definitions matching the documented communication model
       (default-deny + explicit allow-list per service)
 - [ ] Cilium Gateway API objects for the Shopify webhook's external endpoint
+- [ ] Apps emit JSON logs, so Loki `| json` and CloudWatch Insights fields work with no
+      regexes (the log pipeline itself is already live)
+- [ ] Any admission webhook an app adds must run `hostNetwork`: Cilium runs in overlay
+      mode and the EKS control plane can't reach pod IPs (same constraint as
+      cert-manager's webhook — see `eks-prod/SESSION.md`)
 - [ ] Grafana dashboards: platform overview, Shopify ingestion, Redpanda health, analytics
       workers, PostgreSQL health, notifications, Cilium/Hubble network visibility, and the
       business dashboard (sales today, shop/Collective split, partner breakdown, AOV)
