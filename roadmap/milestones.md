@@ -120,6 +120,23 @@ records what this platform depends on.
 - [ ] Populate `commerce-intel/sms-provider` — also empty; only needed once an SMS vendor
       is picked (Milestone 4)
 
+## Milestone 2b — Daily backups ⬜ (before the ingestion path goes live)
+
+Requested 2026-11-30, sequenced ahead of deploying `shop_ingestor` and its EventBridge/SQS
+path. Design: [ADR-0015](../docs/adr/0015-daily-shopify-backups.md); code:
+[`hegarty/shop_backup`](https://github.com/hegarty/shop_backup).
+
+- [x] Create `shop_backup` repo, governed like the others; snapshot S3 layout + manifest
+      contract
+- [ ] Shopify bulk-operation client (products, customers, orders), fields verified against
+      the live GraphQL schema
+- [ ] `products.csv` writer (standard + metafield columns) and `inventory.csv` writer
+- [ ] Lambda handlers + manifest; EventBridge Scheduler daily trigger
+- [ ] AWS in `eks-prod` (retained): backup bucket (versioning, Object Lock), Lambda, IAM,
+      KMS key + RDS snapshot export
+- [ ] RDS loader: latest products/variants/inventory; customers upserted, kept indefinitely
+- [ ] Restore runbook, tested once against a development store
+
 ## Milestone 3 — Kubernetes packaging & observability ⬜ (next)
 
 Deferred on 2026-09-20 until the infrastructure was in place, which it now is. This is
