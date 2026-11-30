@@ -142,9 +142,9 @@ steps:
    Claude).
 2. Install Flux as an `eks-prod` platform add-on and decide where app manifests live.
 3. `shop_ingestor` first — it sits at the start of the pipeline, owns the DB migrations,
-   and is the only service with external ingress. Work: image to ECR, chart/manifests
+   and is the only service that talks to Shopify. Work: image to ECR, manifests
    (ServiceAccount for Pod Identity, probes, requests/limits), `CiliumNetworkPolicy`,
-   Gateway route for the webhook. Then run reconciliation to backfill real orders
+   and the EventBridge → SQS webhook path (ADR-0014) replacing the HTTP receiver. Then run reconciliation to backfill real orders
    **before** any webhook is registered.
 4. `shop_analytics`, then `shop_notifier` (log-only Sender is fine at first), reusing the
    ingestor's patterns.

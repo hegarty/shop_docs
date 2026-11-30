@@ -62,10 +62,13 @@ writing).
 
 ## Webhook authenticity
 
-Every inbound Shopify webhook is verified via HMAC-SHA256 against the webhook signing
-secret before any processing — this happens in `shop_ingestor` before the payload touches
-the event bus. Requests that fail verification are rejected with `401` and never published,
-logged, or archived (a forged payload doesn't belong in the raw archive either).
+Shopify webhooks reach the platform through Shopify's native Amazon EventBridge partner
+integration, then SQS ([ADR-0014](adr/0014-shopify-webhooks-via-eventbridge-and-sqs.md)).
+Only Shopify can publish to the partner event source, and Shopify states HMAC verification
+isn't needed for EventBridge deliveries. The cluster has **no inbound internet path at
+all**: `shop_ingestor` long-polls SQS with its own Pod Identity role (receive/delete on that
+one queue only). The HMAC verification code remains relevant only if an HTTPS delivery path
+is ever reintroduced.
 
 ## Logging and PII
 

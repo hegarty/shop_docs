@@ -12,9 +12,9 @@ actually costs.
 The EKS control plane (~$73/mo) and a single NAT Gateway (~$33/mo) are **not** discountable
 by Reserved Instances or a Compute Savings Plan — those only discount EC2/Fargate
 compute-hours. $106/mo of fixed cost exists before a single application pod runs. There is
-no way to run a real EKS cluster with external ingress for meaningfully under $100/mo
-total; getting there would mean dropping the NAT Gateway or the load balancer, both of
-which this platform's security posture depends on.
+no way to run a real EKS cluster for meaningfully under $100/mo total while it's up.
+There is no load balancer: webhooks are buffered outside the cluster by EventBridge and
+SQS (ADR-0014), which is also what makes tearing down the cluster and NAT safe.
 
 ## Breakdown
 
@@ -30,9 +30,9 @@ which this platform's security posture depends on.
 | ECR (3 repos, lifecycle policy) | <$1 | Keeps last 10 tagged images, expires untagged after 7 days |
 | Secrets Manager (~5 secrets) | ~$2 | |
 | CloudWatch (reduced log types: `api`, `audit` only) | ~$2-5 | |
-| NLB (Cilium Gateway API, Shopify webhook ingress) | ~$16-18 | |
-| **Total shared-cluster run-rate** | **~$165-190/mo** | |
-| **commerce-intel's incremental share** (excludes control plane + NAT, which exist regardless of this project) | **~$45-65/mo** | |
+| EventBridge + SQS (Shopify webhook buffer, ADR-0014) | <$1 | Replaced the NLB (~$16-18) |
+| **Total shared-cluster run-rate** (cluster up 24/7) | **~$148-174/mo** | Lower with scheduled teardown: control plane, NAT and nodes stop while down |
+| **commerce-intel's incremental share** (excludes control plane + NAT, which exist regardless of this project) | **~$28-49/mo** | |
 
 ## Where the MVP deliberately under-spends (and the upgrade trigger)
 

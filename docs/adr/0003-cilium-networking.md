@@ -1,7 +1,9 @@
 # ADR-0003: Cilium networking
 
 ## Status
-Accepted
+Accepted. **The ingress part (Gateway API + NLB for Shopify webhooks) is superseded by
+[ADR-0014](0014-shopify-webhooks-via-eventbridge-and-sqs.md)** — webhooks arrive through
+EventBridge and SQS, and the cluster has no inbound internet path. The rest stands.
 
 ## Context
 `eks-prod` needs a CNI. The platform's security requirements call for default-deny network
