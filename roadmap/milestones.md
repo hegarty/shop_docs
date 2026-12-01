@@ -123,19 +123,33 @@ records what this platform depends on.
 ## Milestone 2b — Daily backups ⬜ (before the ingestion path goes live)
 
 Requested 2026-11-30, sequenced ahead of deploying `shop_ingestor` and its EventBridge/SQS
-path. Design: [ADR-0015](../docs/adr/0015-daily-shopify-backups.md); code:
+path. **Products and inventory only, S3 only** (revised 2026-12-01). Design:
+[ADR-0015](../docs/adr/0015-daily-shopify-backups.md); code:
 [`hegarty/shop_backup`](https://github.com/hegarty/shop_backup).
 
 - [x] Create `shop_backup` repo, governed like the others; snapshot S3 layout + manifest
       contract
-- [ ] Shopify bulk-operation client (products, customers, orders), fields verified against
-      the live GraphQL schema
+- [ ] Shopify GraphQL client (paginated): metafield definitions, products + variants,
+      inventory levels per location — fields verified against the live schema
 - [ ] `products.csv` writer (standard + metafield columns) and `inventory.csv` writer
-- [ ] Lambda handlers + manifest; EventBridge Scheduler daily trigger
+- [ ] Lambda handler + manifest; EventBridge Scheduler daily trigger
 - [ ] AWS in `eks-prod` (retained): backup bucket (versioning, Object Lock), Lambda, IAM,
-      KMS key + RDS snapshot export
-- [ ] RDS loader: latest products/variants/inventory; customers upserted, kept indefinitely
+      schedule, alarm
 - [ ] Restore runbook, tested once against a development store
+
+## Milestone 2c — Real-time catalog, inventory and customers ⬜
+
+Design: [ADR-0016](../docs/adr/0016-real-time-catalog-inventory-and-customer-ingestion.md).
+Lands with, or right after, the `shop_ingestor` deployment.
+
+- [ ] Schema: `products`, `product_variants`, `locations`, `inventory_levels`, `customers`
+- [ ] Webhook topics through EventBridge → SQS: `products/*`, `inventory_levels/*`,
+      `customers/*`; re-fetch via GraphQL and upsert
+- [ ] Canonical events: `inventory.changed`, `catalog.product.*`, `customer.*` (no PII in
+      payloads)
+- [ ] Reconciliation: periodic full pass over products, inventory and customers
+- [ ] Customer erasure handling
+- [ ] RDS snapshot export to S3 (customer-managed KMS key)
 
 ## Milestone 3 — Kubernetes packaging & observability ⬜ (next)
 
