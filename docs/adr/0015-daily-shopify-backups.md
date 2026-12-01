@@ -1,89 +1,97 @@
-# ADR-0015: Daily Shopify backups in a dedicated service, outside EKS
+# ADR-0015: Daily product and inventory backups, outside EKS
 
 ## Status
-Accepted (2026-11-30). Implementation: [`hegarty/shop_backup`](https://github.com/hegarty/shop_backup).
+Accepted 2026-11-30; **revised 2026-12-01** — narrowed to products and inventory only, S3
+only. Orders and customers are ingested in real time instead, and live catalog/inventory
+state in RDS belongs to that ingestion side
+([ADR-0016](0016-real-time-catalog-inventory-and-customer-ingestion.md)), not to the
+backup. Implementation: [`hegarty/shop_backup`](https://github.com/hegarty/shop_backup).
 
 ## Context
-The store's own data (products, inventory, customers, orders) lives only in Shopify. The
-platform so far keeps a derived subset: normalized orders and the raw webhook archive.
-Nothing could restore the catalog if products were deleted or damaged. The owner wants a
-daily backup **in a format Shopify can re-import**, before the ingestion path goes live.
+The store's catalog (products, variants, metafields) and its stock levels live only in
+Shopify. If products are deleted, damaged or badly edited, nothing on the platform could
+put them back. The owner wants a daily backup **in a format Shopify can re-import**.
 
-Shopify imports products from a CSV (one row per variant, extra rows for images, and one
-column per product metafield definition, so the column set varies by store) and inventory
-from a **separate** per-location CSV; the product CSV carries no quantities. Re-importing
-customers or orders is not expected to be needed.
+Two jobs that look similar are deliberately kept apart:
+
+| | Backup (this ADR) | Real-time tracking (ADR-0016) |
+|---|---|---|
+| Answers | "What did the catalog look like on day X, and can I put it back?" | "What is stock right now, and how did it change?" |
+| Trigger | Daily schedule (pull) | Shopify webhooks (push) |
+| Output | Unchangeable dated snapshots in S3 | Current state in RDS + events on Redpanda |
+| Correct means | Complete and re-importable | Up to date and accurate over time |
+
+Shopify has no scheduled backup it can push: webhooks carry individual changes, not a full
+copy. A snapshot exists only if we pull one from the Admin API.
+
+Shopify imports products from a CSV (one row per variant, extra rows for additional
+images, one column per product metafield definition, so the column set varies by store)
+and quantities from a **separate** per-location inventory CSV — the product CSV carries
+none.
 
 ## Decision
 
-### A new repository, `shop_backup`
-It deploys differently from the other services (a scheduled Lambda, not Flux on EKS), has
-its own permissions (write to the backup bucket; no access to the event bus), and does a
-different job (disaster recovery for the store, not analytics). It is governed like every
-other repo (ADR-0011). The 5-repo layout of Milestone 0 was a starting point, not a limit.
+### Scope
+Products (with variants, options, metafields, image references) and inventory levels per
+location. **Not** orders or customers (ADR-0016). **Not** product image files: the CSV
+references Shopify CDN URLs, and restoring a deleted product relies on them still
+resolving — accepted by the owner.
 
-### What is captured, and where
-Every day, a snapshot under `s3://<backup-bucket>/<tenant>/<YYYY-MM-DD>/`:
+### How and where it runs
+```
+EventBridge Scheduler (daily, store time zone) ──► Lambda (Go, outside any VPC)
+    reads Shopify token from Secrets Manager
+    paginated GraphQL Admin API: metafield definitions, products+variants, inventory levels
+    writes the snapshot to S3, manifest last
+```
+- **A new repo, `shop_backup`**: different runtime and deploy path (a Lambda, not Flux on
+  EKS) and its own permissions.
+- **Outside EKS, outside the VPC**: it needs only Shopify's API and S3 — no cluster, no
+  NAT — so it keeps running while `eks-prod` is torn down.
+- **Paginated GraphQL, not Bulk Operations**: at this catalog size (~50 products) a run
+  takes seconds within one invocation, with no start/wait/download coordination. The
+  exporter sits behind an interface so a Bulk Operations implementation can replace it if
+  the catalog grows into the thousands.
+- **Least privilege**: the Lambda role can read one secret and write to one bucket prefix;
+  the Shopify token needs only `read_products`, `read_inventory`, `read_locations`.
+- **It never touches RDS or Redpanda.** A platform bug or corruption can't damage a backup,
+  and a backup can't overwrite live data.
+
+### What a snapshot contains
+Under `s3://<backup-bucket>/<tenant>/<YYYY-MM-DD>/` (UTC date of the run):
 
 | File | Purpose |
 |---|---|
-| `products.jsonl` | Full-fidelity export (Bulk Operations API) — the **source of truth** |
+| `products.jsonl` | Full-fidelity export — the **source of truth** (keeps what the CSV can't: collections, variant metafields, non-image media) |
 | `products.csv` | Shopify product import format — re-importable |
 | `inventory.csv` | Shopify inventory import format, per location — re-importable |
-| `customers.jsonl`, `orders.jsonl` | Full exports |
 | `manifest.json` | Written last: counts, SHA-256s, API version, exact CSV header. No manifest = incomplete snapshot |
 
-- JSONL is kept next to the CSV because the CSV can't carry everything (collections,
-  variant metafields, non-image media, translations); a better CSV can always be
-  regenerated from an old snapshot.
-- The CSV header is built from the store's metafield definitions at backup time and
-  recorded in the manifest.
-- **Product images are not copied.** The CSV references Shopify CDN URLs; restoring a
-  deleted product relies on them still resolving. Accepted by the owner.
-
-RDS holds:
-- **Products, variants and inventory: latest only**, replaced on each load.
-- **Customers: kept indefinitely**, upserted by Shopify ID and never deleted.
-- **Orders:** the existing `orders` table (`shop_ingestor`), which already only grows.
-
-RDS is loaded from S3 by the platform when the cluster is up: S3 is the record, RDS a
-projection of it.
-
-### Where it runs: outside EKS
-EventBridge Scheduler starts a Lambda daily, which starts Shopify bulk operations.
-Shopify's `bulk_operations/finish` webhook arrives over the EventBridge path from
-ADR-0014 and triggers the Lambda that downloads the JSONL, writes the CSVs and the
-manifest. It needs only Shopify's API and S3 — no VPC, no NAT — so backups keep running
-while `eks-prod` is torn down.
-
 ### Protecting the backups
-- Backup bucket: versioning, SSE, public access blocked, and **S3 Object Lock** (governance
-  mode) so a bad run or a leaked credential can't delete history. Retained across
-  `eks-lifecycle down`, like the raw archive.
-- Snapshot retention: **keep every daily snapshot** (a snapshot is kilobytes to a few MB),
-  moved to a cheaper storage class after 90 days. This is a default; revisit if size grows.
-- RDS: **snapshots exported to S3**. RDS automated backups stop at 35 days, so long-term
-  copies of the indefinitely-kept customer table come from snapshot exports.
+- Bucket: versioning, SSE-S3, public access blocked, **S3 Object Lock** (governance mode)
+  so a bad run or a leaked credential can't delete history. Retained across
+  `eks-lifecycle down`.
+- Retention: **keep every daily snapshot**, moved to a cheaper storage class after 90
+  days. A snapshot is kilobytes to a few MB. This is a default; revisit if size grows.
+- Alerting: a CloudWatch alarm on Lambda errors and on a day with no manifest.
 
 ## Alternatives considered
-- **A command inside `shop_ingestor`**: rejected — different runtime, deploy path and
-  permissions; it would widen the ingestor's IAM role to the backup bucket.
-- **A Kubernetes CronJob on EKS**: rejected — no backups while the cluster is down, which
-  is exactly when the platform is most likely to be in an unusual state.
-- **Shopify's own CSV export (emailed/manual)**: not automatable and no full-fidelity copy.
+- **Bulk Operations API**: deferred — needed only at thousands of products.
+- **Kubernetes CronJob on EKS**: rejected — no backups while the cluster is down.
+- **ECS Fargate scheduled task**: works, but more infrastructure than one function needs.
+- **Scheduled GitHub Actions workflow**: rejected — the Shopify token would sit in a public
+  repo's Actions secrets.
+- **Loading RDS from the backup** (the first version of this ADR): rejected — it couples
+  the backup to the live database; live state now comes from ADR-0016.
 - **Copying product images to S3**: declined by the owner.
 
 ## Consequences
-- **Customer personal data enters the platform for the first time** (names, emails,
-  addresses), in S3 snapshots and indefinitely in RDS. Until now the platform deliberately
-  stored none. That raises the bar: customer data is never logged, the bucket and RDS stay
-  private and encrypted, and access is limited to the roles that need it.
-  - When a customer asks Shopify to erase their data, the platform must act on it: delete
-    them from RDS and record that they were erased. Copies inside older S3 snapshots and
-    RDS snapshot exports remain until those copies are removed. Object Lock retention has
-    to be set with that in mind.
-- **RDS snapshot export requires a customer-managed KMS key** (~$1/month) — the first CMK
-  on a platform that has avoided them for cost (cost-model). Accepted for this purpose.
 - Restores are manual and documented: import `products.csv`, then `inventory.csv`, from a
-  chosen day's snapshot.
-- New alerts: no complete snapshot (no manifest) for a day; bulk operation failed.
+  chosen day's snapshot. The runbook is tested once against a development store.
+- Each snapshot is the state at run time; inventory between runs is only in ADR-0016's
+  tracking.
+- Backup and tracking both read products and inventory from Shopify, independently. That
+  duplication is deliberate; shared query code can live in `shop_platform`, but neither
+  depends on the other running.
+- The Shopify custom app needs the read scopes above; the token is the existing
+  `commerce-intel/shopify/devmoto` secret.
