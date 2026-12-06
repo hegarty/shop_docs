@@ -1,0 +1,154 @@
+<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>DevMoto SKU Standard v1.2</title><style>
+:root{--fg:#1d2329;--muted:#5d6874;--line:#d9dee3;--bg:#fff;--note:#fff7e6;--new:#eaf3ff;--accent:#1f5fbf}
+@media (prefers-color-scheme:dark){:root{--fg:#e6e9ec;--muted:#9aa5b1;--line:#36404a;--bg:#15191d;--note:#33290f;--new:#14263d;--accent:#7fb0ff}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:920px;margin:0 auto;padding:24px 16px 64px}
+h1{margin-bottom:4px}h2{margin-top:36px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.meta{color:var(--muted)}code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace}
+table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:rgba(127,127,127,.08)}.note{background:var(--note);padding:10px 14px;border-radius:6px}
+.new{background:var(--new);padding:10px 14px;border-radius:6px}.tag{font-size:12px;color:var(--accent);font-weight:600}
+a{color:var(--accent)}@media print{.new,.note{border:1px solid var(--line)}}
+</style></head><body><main>
+<h1>DevMoto SKU Construction Standard</h1>
+<p class='meta'>Version 1.2 &nbsp;|&nbsp; December 2026 &nbsp;|&nbsp; Evidence review of v1.1: corrected examples, documented legacy exceptions, open decisions</p>
+<p class='new'><span class='tag'>v1.2</span> Supersedes <a href='versions/v1.1.html'>v1.1</a>, which is kept unchanged. <strong>No construction rule from v1.1 is changed.</strong> Examples that no longer match the catalog are corrected, legacy patterns found in the catalog are documented (§15), and where the text is ambiguous or conflicts with existing data an open decision is recorded instead of a new rule (§16). Changes and rationale: §17. Evidence: the full Shopify catalog as of 2026-12-06 (211 products, 584 variants) and shop_docs ADRs.</p>
+<p><strong>Purpose:</strong> Give anyone creating or maintaining DevMoto products a predictable way to identify the product family, component type, compatibility, and distinguishing variant without turning the SKU into a product description.</p>
+<h2>1. The basic rule</h2>
+<p>For new or revised DevMoto SKUs, use <code>CATEGORY-MODEL-ITEM-ATTRIBUTES</code>. The first segment must be meaningful for sorting and warehouse picking. For vendor-owned inventory, preserve the vendor namespace first: <code>VENDOR-CATEGORY-MODEL-ITEM-ATTRIBUTES</code>.</p>
+<p>Examples: <code>BRK-UB-CAL-BKT-SV</code> (Ultra Bee silver caliper bracket); <code>PEG-UB-BKT-BK</code> (Ultra Bee black peg bracket); <code>MXW-BDY-UB-IGN-CVR-MTL-SV</code> (MXWraps silver metal Ultra Bee ignition cover). These match SKUs in the catalog; they illustrate the pattern and are not product-to-SKU replacements.</p>
+<p class='new'><span class='tag'>v1.2</span> v1.1 used <code>PEG-LBX-ER-BKT-BK</code> (a peg bracket for LBX and E Ride) and <code>MXW-SHL-UB-SV-2PK</code> (a two-pack). Neither exists: the bracket is <code>PEG-ER-BKT-BK</code> and the shift lock is sold as <code>MXW-SHL-UB-SV-1PK</code>. A two-model example awaits open decision D2 (model order), and 1PK awaits D3.</p>
+<h2>2. Protected namespaces and migration boundaries</h2>
+<table><thead><tr><th>Prefix / condition</th><th>Policy</th><th>Reason</th></tr></thead><tbody>
+<tr><td><code>sku-</code> (case-sensitive)</td><td>Never edit, replace, or recategorize</td><td>Preserve existing collective/external identifiers</td></tr>
+<tr><td><code>DM-</code></td><td>Never edit, replace, or recategorize</td><td>Established titanium SKU convention</td></tr>
+<tr><td><code>MXW-</code></td><td>Always retain MXW-; shorten/restructure only the remainder</td><td>Identifies MXWraps fulfillment inventory</td></tr>
+<tr><td>Blank SKU</td><td>Do not silently assign; flag for separate review</td><td>May be a continuation row or an unsold variant</td></tr>
+<tr><td>Other existing SKU</td><td>Eligible for a proposed mapping, subject to approval</td><td>Avoid breaking integrations and historical references</td></tr>
+</tbody></table>
+<h2>3. Category code directory</h2>
+<table><thead><tr><th>Code</th><th>Category</th><th>Use for / examples</th></tr></thead><tbody>
+<tr><td><code>BRK</code></td><td>Brakes</td><td>Calipers, brackets, levers, brake mounts, reservoirs, rotors</td></tr>
+<tr><td><code>PEG</code></td><td>Foot pegs</td><td>Pegs, peg brackets, peg-related mounting hardware</td></tr>
+<tr><td><code>HBR</code></td><td>Handlebars</td><td>Bars and bar-specific variants</td></tr>
+<tr><td><code>DMT</code></td><td>Direct mounts</td><td>Stem/direct-mount components; distinguish from handlebars</td></tr>
+<tr><td><code>SUS</code></td><td>Suspension</td><td>Links, shocks, forks, suspension mounting parts</td></tr>
+<tr><td><code>WHL</code></td><td>Wheels</td><td>Rims, wheels, hubs, wheel sets</td></tr>
+<tr><td><code>BDY</code></td><td>Body / trim</td><td>Covers, guards, panels, ignition covers</td></tr>
+<tr><td><code>LGT</code></td><td>Lighting</td><td>Headlights, taillights, light mounts</td></tr>
+<tr><td><code>THR</code></td><td>Throttle</td><td>Throttle units and related assemblies</td></tr>
+<tr><td><code>SPR</code></td><td>Sprockets</td><td>Sprockets and tooth-count variants</td></tr>
+<tr><td><code>SHL</code></td><td>Shift locks</td><td>Shift-lock products and bundles</td></tr>
+<tr><td><code>DRV</code></td><td>Drivetrain</td><td>Chains, belt parts and drivetrain items not covered by SPR</td></tr>
+<tr><td><code>CTL</code></td><td>Controls</td><td>Switches, buttons, grips and control accessories</td></tr>
+<tr><td><code>BAT</code></td><td>Battery / power</td><td>Battery accessories and electrical power parts</td></tr>
+<tr><td><code>KIT</code></td><td>Mixed kits</td><td>Only when no single component category adequately describes kit <span class='tag'>v1.2: superseded as a leading code by §11 and §12 — KIT is only the final -KIT segment; see D5</span></td></tr>
+<tr><td><code>ACC</code></td><td>Accessories</td><td>Last resort; review before assigning</td></tr>
+</tbody></table>
+<p><strong>Rule:</strong> choose the most specific functional category. A brake bracket belongs to BRK, not a generic BKT category. A peg bracket belongs to PEG. Do not create a new code for every product title.</p>
+<p class='new'><span class='tag'>v1.2</span> §12 adds IGN and PLT to this directory.</p>
+<h2>4. Bike / fitment codes</h2>
+<table><thead><tr><th>Code</th><th>Meaning</th><th>Guidance</th></tr></thead><tbody>
+<tr><td><code>UB</code></td><td>Surron Ultra Bee</td><td>Use when specific to Ultra Bee</td></tr>
+<tr><td><code>LBX</code></td><td>Surron Light Bee X</td><td>Use for LBX fitment</td></tr>
+<tr><td><code>XXX</code></td><td>Talaria XXX</td><td>Use for Talaria XXX</td></tr>
+<tr><td><code>ER</code></td><td>E Ride</td><td>Use only when the product’s stated compatibility supports it</td></tr>
+<tr><td><code>S73</code></td><td>Super73</td><td>Use for Super73-specific products</td></tr>
+<tr><td><code>GLS</code></td><td>Gloss / product identifier</td><td>Not a bike code; use only when verified as a product line</td></tr>
+</tbody></table>
+<p>Compatibility must be verified against product data; do not infer fitment from a vague title. When multiple models are supported, list stable model codes in a fixed order. Omit a model segment for truly universal items.</p>
+<p class='new'><span class='tag'>v1.2</span> The fixed order is not stated (open decision D2). The catalog also uses fitment codes this table does not define: YZ, TL, TUT, MX, RTR, RID, MAC and FAL (open decision D1). RTR is also the rotor abbreviation in §5, so it is ambiguous as a fitment code.</p>
+<h2>5. Common item and attribute abbreviations</h2>
+<table><thead><tr><th>Code</th><th>Meaning</th><th>Example</th></tr></thead><tbody>
+<tr><td><code>CAL</code></td><td>Caliper</td><td><code>BRK-UB-CAL-BKT-SV</code></td></tr>
+<tr><td><code>BKT</code></td><td>Bracket</td><td><code>PEG-UB-BKT-BK</code></td></tr>
+<tr><td><code>MNT</code></td><td>Mount</td><td><code>BRK-UB-MNT-TI-BB-2PK</code> <span class='tag'>v1.2</span></td></tr>
+<tr><td><code>CAP</code></td><td>Cap</td><td><code>BRK-UB-RES-CAP-BK</code> (illustrative; see note) <span class='tag'>v1.2</span></td></tr>
+<tr><td><code>RES</code></td><td>Reservoir</td><td><code>BRK-UB-RES-TI-BB-4PK</code> <span class='tag'>v1.2</span></td></tr>
+<tr><td><code>LVR</code></td><td>Lever</td><td><code>BRK-UB-LVR-BK</code></td></tr>
+<tr><td><code>RTR</code></td><td>Rotor</td><td><code>BRK-UB-RTR-TI-BB-12PK</code> <span class='tag'>v1.2</span></td></tr>
+<tr><td><code>LNK</code></td><td>Link</td><td><code>SUS-LBX-LNK-BK</code></td></tr>
+<tr><td><code>BK</code></td><td>Black</td><td><code>HBR-V3-GLS-BK</code> <span class='tag'>v1.2</span></td></tr>
+<tr><td><code>SV</code></td><td>Silver</td><td><code>BRK-UB-CAL-BKT-SV</code></td></tr>
+<tr><td><code>BB</code></td><td>Burnt blue</td><td>Use where established and unambiguous</td></tr>
+<tr><td><code>PK</code></td><td>Pink</td><td>Use where established and unambiguous</td></tr>
+<tr><td><code>CF</code></td><td>Carbon fiber</td><td>Genuine carbon only; no house SKU uses CF today (see §12: ICF) <span class='tag'>v1.2</span></td></tr>
+<tr><td><code>TI</code></td><td>Titanium</td><td>Only where material or included hardware differentiates SKU</td></tr>
+<tr><td><code>2PK / 4PK</code></td><td>Pack quantity</td><td><code>BRK-UB-MNT-TI-BB-2PK</code>, <code>SUS-TI-BB-4PK</code> <span class='tag'>v1.2</span></td></tr>
+<tr><td><code>58T</code></td><td>58 teeth</td><td><code>SPR-58T-BK</code></td></tr>
+<tr><td><code>318</code></td><td>31.8 mm clamp diameter</td><td><code>DMT-318-BK-TI-BB-KIT</code> <span class='tag'>v1.2</span></td></tr>
+<tr><td><code>V3</code></td><td>Version 3</td><td><code>HBR-V3-GLS-BK</code> <span class='tag'>v1.2</span></td></tr>
+</tbody></table>
+<p class='new'><span class='tag'>v1.2</span> Examples are now SKUs found in the catalog where one exists. v1.1's <code>BRK-UB-MNT-BK</code>, <code>BRK-UB-RTR-220</code>, <code>BDY-LBX-IGN-CF</code> and <code>DMT-318-BK</code> do not exist; <code>BDY-LBX-IGN-CF</code> also contradicted §12 (the live ignition covers are imitation carbon: <code>BDY-LBX-IGN-CVR-ICF</code>). Reservoir caps are sold as <code>BRK-UB-RES-BK-NT</code> and <code>BRK-UB-RES-SV-NT</code>, using <code>NT</code> (“no titanium”), a code this list does not define; <code>BRK-UB-RES-CAP-BK</code> therefore remains illustrative. Other codes found in house SKUs but not listed here: CH, MCH, MTL, CVR, KEY, NT, BLT, HW, GRD, PNL, FND, RSR, MTR, LID, V2 and pack codes 1PK–12PK (§15).</p>
+<h2>6. Construction and shortening rules</h2><ul><li>Use uppercase letters, digits and hyphens for newly constructed SKUs. Existing protected values keep their original case and punctuation.</li><li>Keep the category at the start for house inventory; after MXW- for MXWraps inventory.</li><li>Keep only attributes that distinguish actual sellable variants: model, size, color, material, pack quantity, side or revision as needed.</li><li>Prefer 12–25 characters where possible; do not truncate an SKU merely to hit a length target.</li><li>Eliminate filler such as ALL-EMOTO, INC, WITH, BARS, BOLTS and repeated model words unless the distinction affects the actual variant.</li><li>Never collapse two different Shopify variants into the same SKU. Validate uniqueness across the complete catalog.</li><li>Do not repurpose an existing SKU for a different physical item. A SKU change requires a mapping from old to new.</li><li>If a product is a bundle, the parent sellable SKU remains distinct from its component SKUs; maintain the BOM in Handled.</li><li>If a stand-alone titanium component is also used in a kit, its component SKU must be identical in both contexts.</li><li>If compatibility, color or pack count is unclear, flag for manual review rather than guessing.</li></ul>
+<p class='new'><span class='tag'>v1.2</span> <strong>Comparing SKUs for uniqueness.</strong> The text does not say whether case or surrounding spaces matter. Tools apply the strictest reading: two SKUs that differ only in letter case or surrounding whitespace count as the same, and a SKU any item has ever carried stays taken (“do not repurpose”). Under any reading of the rule, a SKU unique by this comparison is unique, so no reservation is blocked by the ambiguity. Imported values are never changed.</p>
+<h2>7. Before / after examples (illustrative)</h2>
+<table><thead><tr><th>Current SKU (v1.1)</th><th>Proposed SKU (v1.1)</th><th>Why</th><th>Observed in the catalog, 2026-12-06</th></tr></thead><tbody>
+<tr><td><code>ULTRA-BEE-BRK-CALIP-BRACK-SV</code></td><td><code>BRK-UB-CAL-BKT-SV</code></td><td>Brake category first; shorter component terms</td><td>BRK-UB-CAL-BKT-SV — as proposed</td></tr>
+<tr><td><code>SR-ERIDE-PEG-BRACK-BK</code></td><td><code>PEG-LBX-ER-BKT-BK</code></td><td>Peg category first; explicit model codes pending fitment verification</td><td>PEG-ER-BKT-BK — bracket coded for E Ride only; the LBX+ER code went to the foot pegs (PEG-LBX-ER-BK)</td></tr>
+<tr><td><code>ALL-EMOTO-HBR-GLS-BK-V-3-BARS</code></td><td><code>HBR-GLS-BK-V3</code></td><td>Remove filler and duplicate noun</td><td>HBR-V3-GLS-BK — revision placed before the product line</td></tr>
+<tr><td><code>DIR-MNT-31.8-MM-BK-NO-TI</code></td><td><code>DMT-318-BK</code></td><td>Direct mount, diameter, color; no-titanium variant needs review</td><td>No no-titanium variant remains; live variants are kits, e.g. DMT-318-BK-TI-BB-KIT</td></tr>
+<tr><td><code>MXW-EMOTO-SHIFT-LOCK-FT-LOCK-ULTRA-BEE-SV-2-SHIFT-LOCKS</code></td><td><code>MXW-SHL-UB-SV-2PK</code></td><td>Preserve vendor prefix; concise product and pack</td><td>MXW-SHL-UB-SV-1PK — pack count changed from 2 to 1; see open decision D3</td></tr>
+</tbody></table>
+<p><strong>Important:</strong> Examples are naming proposals, not automatic replacements. Check each product title, options, vendor, compatibility and kit composition before approval.</p>
+<h2>8. Approval and rollout workflow</h2><ol><li>Export the current Shopify and Handled SKU inventories; retain immutable backups.</li><li>Create columns: Existing SKU, Proposed SKU, Category, Vendor Namespace, Reason, Confidence, Approval Status.</li><li>Exclude all sku- and DM- identifiers from changes; retain MXW- on every applicable row.</li><li>Review collisions, duplicate variants, missing SKUs, vendor rules and kit/component BOM references.</li><li>Approve the mapping with operations before applying any changes.</li><li>Coordinate updates across Shopify, Handled, bins, barcodes, purchase orders and external integrations.</li><li>Run a post-change reconciliation: no orphaned inventory, kit component references, or missing variants.</li></ol>
+<h2>9. Decision checklist</h2><p>Can a warehouse worker identify the product category from the first meaningful segment? Is the SKU unique? Does it preserve a protected or vendor prefix? Are the model and attributes accurate? Can it be shortened without losing a real variant distinction? Have all downstream references been mapped? If any answer is uncertain, hold the SKU for review.</p>
+<h2>10. Scope of this standard</h2><p>This guide documents the proposed convention. It does not modify the uploaded CSV or authorize bulk SKU changes. Prefix lists and abbreviation choices can be expanded after reviewing the full inventory and resolving ambiguous product families.</p>
+<h2>11. Approved October 2026 revisions — Kit identification</h2>
+<p>Use <code>CATEGORY-MODEL-ITEM-ATTRIBUTES-KIT</code> for verified sellable kits or bundles. For vendor-owned items, retain the vendor prefix: <code>MXW-CATEGORY-MODEL-ITEM-ATTRIBUTES-KIT</code>. Do not start newly constructed SKUs with KIT- because the category must remain the first meaningful segment.</p>
+<p>Reserve -KIT for actual multi-component kits/bundles. Titanium bolt sets and other ordinary multipacks use a quantity code such as 4PK, 6PK or 11PK instead, unless they are explicitly managed as a separately assembled BOM kit. A kit parent SKU must remain separate from each component SKU in Handled.</p>
+<h2>12. Additional category and material clarifications</h2>
+<table><thead><tr><th>Code</th><th>Meaning</th><th>Guideline</th></tr></thead><tbody>
+<tr><td><code>IGN</code></td><td>Ignition / key</td><td>Use for a standalone ignition assembly; use BDY for a decorative ignition cover</td></tr>
+<tr><td><code>PLT</code></td><td>Plate</td><td>Use for a distinct plate product when BRK, DMT or BDY would be misleading</td></tr>
+<tr><td><code>ICF</code></td><td>Imitation carbon fiber</td><td>Do not label imitation carbon as CF, which implies genuine carbon fiber</td></tr>
+<tr><td><code>SID</code></td><td>Side</td><td>Retain when distinguishing a side battery lid</td></tr>
+<tr><td><code>RR</code></td><td>Rear</td><td>Use only where front/rear differentiates the SKU</td></tr>
+<tr><td><code>KIT</code></td><td>Kit suffix</td><td>Final segment only; identifies assembled kit/bundle</td></tr>
+</tbody></table>
+<h2>13. Examples of finalized refinements</h2><ul>
+<li><code>BDY-LBX-BAT-SID-LID-ICF</code> — imitation carbon side battery lid</li>
+<li><code>BDY-LBX-BAT-LID-ICF</code> — imitation carbon battery lid</li>
+<li><code>BDY-LBX-RR-FND-ICF</code> — imitation carbon rear seat fender</li>
+<li><code>DMT-318-SV-TI-BB-KIT</code> — silver 31.8 mm direct mount kit with burnt-blue titanium hardware</li>
+<li><code>BRK-UB-RES-MNT-TI-BLT-KIT</code> — brake kit with reservoir/mount and titanium hardware (verify variant attributes) <span class='tag'>v1.2:</span> In the catalog; its product is titled for Talaria XXX / MX3 / MX4 while the SKU says UB — fitment still to verify.</li>
+<li><code>MXW-BRK-UB-BK-KIT</code> — MXWraps brake kit (only when BOM-backed) <span class='tag'>v1.2:</span> Not in the catalog (2026-12-06): illustrative.</li>
+</ul>
+<h2>14. Migration protections</h2><p>The Shopify update CSV must preserve the source file’s exact column order, row order and every non-SKU cell. sku- and DM- prefixes are immutable. MXW- is immutable as a namespace, although its suffix may be standardized. Match product variants by original export row/handle/options, not merely by product title. Validate unique SKUs and synchronize Shopify, Handled, inventory bins, and kit BOMs before rollout.</p>
+<h2>15. Legacy exceptions in the catalog <span class='tag'>new in v1.2</span></h2>
+<p>Observed in the full Shopify catalog on 2026-12-06 (584 variants). These values are preserved exactly; tools never alter imported SKUs. They are evidence of usage, not rules.</p>
+<table><thead><tr><th>Pattern</th><th>Variants</th><th>Status under this standard</th></tr></thead><tbody>
+<tr><td><code>sku-…</code> (Shopify Collective identifiers, lowercase)</td><td>165</td><td>Protected (§2).</td></tr>
+<tr><td><code>DM-…</code></td><td>68</td><td>Protected (§2). Includes <code>DM-CF-…</code>-style values that use CF; they are not relabelled.</td></tr>
+<tr><td><code>MXW-…</code></td><td>40</td><td>Namespace retained (§2). Four start <code>MXW-31.8-MM-DIR-MNT-…</code> (punctuation and filler); their remainder is eligible for standardization.</td></tr>
+<tr><td>Category-first house SKUs (e.g. <code>BRK-UB-LVR-BK</code>)</td><td>227</td><td>Conform to §1/§6 character rules; 6 exceed 25 characters (longest 44, e.g. <code>BRK-UB-LBX-CH-ADD-RESER-BRK-MNT-PIVOT-TI-KIT</code>); 17 end in -KIT.</td></tr>
+<tr><td>Model-first titanium bolt kits (e.g. <code>UB-TI-BB-KIT</code>, <code>RTR-TI-PK-KIT</code>)</td><td>26</td><td>Category is not the first segment. Eligible for a mapping, but the category to map to is undecided (D5).</td></tr>
+<tr><td>Pre-standard descriptive SKUs (e.g. <code>ALL-EMOTO-…</code>, <code>ULTRA-BEE-…</code>)</td><td>58</td><td>“Other existing SKU” (§2): eligible for an approved mapping.</td></tr>
+<tr><td>Blank SKU</td><td>0</td><td>None at review time; tools flag any that appear.</td></tr>
+<tr><td>SKUs equal except for case or spaces</td><td>0</td><td>None at review time.</td></tr>
+</tbody></table>
+<p>Codes in house SKUs that §4/§5 do not define: fitment YZ (17 uses after a category), TUT (9), RTR (8), TL (5), MAC (4), RID (3), MX (2), FAL; attributes CH, MCH, MTL, CVR, KEY, NT, BLT, HW, GRD, PNL, FND, RSR, MTR, LID, V2; pack codes 1PK, 3PK, 5PK, 8PK, 12PK. 45 SKUs end in -KIT; whether each is BOM-backed in Handled is not established by naming (see the closing note).</p>
+<h2>16. Open decisions <span class='tag'>new in v1.2</span></h2>
+<p>Until a decision is recorded in a new version, tools that construct SKUs must not reserve a SKU that depends on it (they may preview it).</p>
+<table><thead><tr><th>ID</th><th>Question</th><th>Evidence</th><th>Effect until decided</th></tr></thead><tbody>
+<tr><td>D1</td><td>Which additional fitment codes are approved, and what does each mean?</td><td>YZ, TL, TUT, MX, RTR, RID, MAC, FAL are in live SKUs; RTR collides with the rotor abbreviation.</td><td>SKUs using them cannot be reserved.</td></tr>
+<tr><td>D2</td><td>In what fixed order are multiple model codes listed?</td><td>§4 requires a fixed order but does not give one. Live two-model SKUs (e.g. PEG-LBX-ER-BK, PEG-YZ-TUT-BK) do not settle it.</td><td>SKUs with two or more model codes cannot be reserved.</td></tr>
+<tr><td>D3</td><td>Is 1PK a valid pack code, and what does it count?</td><td>§5/§11 show 2PK–11PK. Eight live SKUs end in 1PK; the MXW shift lock moved from “2 shift locks” to 1PK.</td><td>Pack quantity 1 cannot be reserved.</td></tr>
+<tr><td>D4</td><td>Which vendor namespaces besides MXW- are approved?</td><td>§1 allows VENDOR- prefixes; §2 defines only MXW-. Other vendors in the catalog sell under house or sku- SKUs.</td><td>Other vendor prefixes cannot be reserved.</td></tr>
+<tr><td>D5</td><td>What category do multi-bike titanium bolt kits use?</td><td>26 live kits start with a model code; §11 forbids KIT- first and §3’s KIT row conflicts with it.</td><td>No gate: the operator chooses a §3 category; ACC needs a review confirmation.</td></tr>
+</tbody></table>
+<h2>17. Changes from v1.1 <span class='tag'>new in v1.2</span></h2>
+<table><thead><tr><th>Section</th><th>Change</th><th>Rationale</th></tr></thead><tbody>
+<tr><td>§1</td><td>Replaced two examples with catalog SKUs.</td><td>PEG-LBX-ER-BKT-BK and MXW-SHL-UB-SV-2PK name products that do not exist; the multi-model example also depends on D2.</td></tr>
+<tr><td>§3</td><td>Marked KIT as superseded as a leading code.</td><td>§11 (approved later) and §12 say KIT is the final segment only.</td></tr>
+<tr><td>§4</td><td>Noted the unstated model order and undefined codes.</td><td>Recorded as D1/D2 rather than inferred from examples.</td></tr>
+<tr><td>§5</td><td>Corrected MNT, RES, RTR, BK, CF, pack, 318 and V3 examples; noted undefined codes.</td><td>Examples now match the catalog; BDY-LBX-IGN-CF contradicted §12.</td></tr>
+<tr><td>§6</td><td>Stated the comparison used for uniqueness.</td><td>Strictest reading; blocks nothing any reading would allow.</td></tr>
+<tr><td>§7</td><td>Added what was actually applied.</td><td>Shows where applied SKUs differ from the proposal (peg bracket, handlebar, direct mount, MXW shift lock).</td></tr>
+<tr><td>§13</td><td>Annotated two examples.</td><td>One has unverified fitment; one is not in the catalog.</td></tr>
+<tr><td>§15–§17</td><td>Added.</td><td>Legacy exceptions, open decisions and this log.</td></tr>
+</tbody></table>
+<p>Next version: record each closed decision with its owner and date, update the affected rules, and keep v1.1 and v1.2 unchanged.</p>
+<p class='meta'>This version incorporates the reviewed SKU proposals and the kit suffix convention. The file is a naming policy; it does not by itself establish whether each Shopify product is a Handled BOM-backed kit.</p>
+</main></body></html>

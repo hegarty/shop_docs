@@ -19,3 +19,5 @@ every choice made.
 - [0014 - Shopify webhooks via EventBridge and SQS (supersedes ADR-0003 ingress)](0014-shopify-webhooks-via-eventbridge-and-sqs.md)
 - [0015 - Daily product and inventory backups, outside EKS](0015-daily-shopify-backups.md)
 - [0016 - Real-time catalog, inventory and customer ingestion](0016-real-time-catalog-inventory-and-customer-ingestion.md)
+- [0017 - Product Portfolio service](0017-product-portfolio-service.md)
+- [0018 - Versioned SKU guideline; tools gate on its ambiguities](0018-versioned-sku-guideline.md)
