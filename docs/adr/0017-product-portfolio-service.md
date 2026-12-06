@@ -56,6 +56,17 @@ What existed on 2026-12-06:
    Handled; no integration exists, so production shows composition as *unavailable*.
    A `-KIT` suffix is never treated as proof of composition.
 
+## Implementation status (2026-12-06)
+- Repository published and enrolled in `github_policy-as-code` (ADR-0011): active
+  `main-trunk-protection` ruleset, required `trufflehog` + `build`, signed commits,
+  secret scanning, Dependabot, CodeQL — verified against the GitHub API. Its `build` job
+  spells out the `make verify` steps because the controller recognises Go CI only by a
+  literal `go test`/`go build` and would otherwise overwrite an existing `ci.yml` (a
+  controller gap to fix: recognise make-based CI, never overwrite).
+- Shopify app `DevMoto-ProductPortfolio` created and installed by the owner. Its
+  credentials go into `commerce-intel/shopify/devmoto-portfolio` once eks-prod's unit
+  creates that secret; the first sync verifies the granted scopes (read-only).
+
 ## Finding: shared `schema_migrations` collision (affects shop_ingestor and shop_analytics)
 `shop_platform/db.Migrate` records versions in an unqualified `schema_migrations` table.
 `shop_ingestor` (0001–0006) and `shop_analytics` (0001–0003) share database

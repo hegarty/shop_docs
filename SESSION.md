@@ -30,7 +30,7 @@ day one to grow into a multi-tenant commerce-intelligence product. Full architec
 | [`hegarty/shop_analytics`](https://github.com/hegarty/shop_analytics) | Scheduler + analytics worker framework | ✅ implemented, CI green, **not deployed** |
 | [`hegarty/shop_notifier`](https://github.com/hegarty/shop_notifier) | Notification delivery | ✅ implemented, CI green (log-only Sender), **not deployed** |
 | [`hegarty/shop_backup`](https://github.com/hegarty/shop_backup) | Daily product + inventory backups to S3 (re-importable CSVs), Lambda outside EKS — ADR-0015 | 🟡 scaffold, governed; export not built yet |
-| [`hegarty/shop_product_portfolio`](https://github.com/hegarty/shop_product_portfolio) | Operator catalog view, SKU reservations, suppliers — ADR-0017 | 🟡 built and verified locally (`make verify`); repo not yet published, not deployed |
+| [`hegarty/shop_product_portfolio`](https://github.com/hegarty/shop_product_portfolio) | Operator catalog view, SKU reservations, suppliers — ADR-0017 | 🟡 built, CI green, governed (policy-as-code, 2026-12-06); not deployed |
 | [`hegarty/shop_docs`](https://github.com/hegarty/shop_docs) | This repo — architecture, ADRs, runbook, roadmap | ✅ |
 | [`hegarty/terraform`](https://github.com/hegarty/terraform) | Reusable Terraform modules (shared, not `shop_`-prefixed) | ✅ every module `eks-prod` uses is tagged |
 | [`hegarty/eks-prod`](https://github.com/hegarty/eks-prod) | Terragrunt for the shared `eks-prod` cluster + commerce-intel's AWS resources | ✅ fully applied, live |
@@ -139,6 +139,9 @@ default, since this account isn't on GitHub Enterprise). See
 5. **Apps should log JSON.** The log pipeline is live, but Loki `| json` and CloudWatch
    Insights fields only work without regexes if the apps write structured JSON to stdout.
 
+6. **Go directive inconsistency across the four Go repos** (still true): `shop_notifier`
+   is `go 1.25.14`, the other three `go 1.25.0`. Harmless; converge on the next bump.
+
 7. **Shared `schema_migrations` collision.** `shop_ingestor` and `shop_analytics` both
    record migrations in `public.schema_migrations` with overlapping versions 0001–0003;
    the second to migrate skips them. Fix before either deploys (ADR-0017 "Finding").
@@ -146,13 +149,11 @@ default, since this account isn't on GitHub Enterprise). See
 8. **No image push path for any app.** ADR-0013's GitHub OIDC provider and per-app ECR
    push roles don't exist yet, so no app (including Product Portfolio) can be released.
 
-9. **Product Portfolio needs owner actions**: create the read-only Dev Dashboard app
-   `DevMoto-ProductPortfolio` and populate `commerce-intel/shopify/devmoto-portfolio`;
-   populate `commerce-intel/product-portfolio/devmoto-operators`; decide SKU guideline
-   open decisions D1–D5.
-
-6. **Go directive inconsistency across the four Go repos** (still true): `shop_notifier`
-   is `go 1.25.14`, the other three `go 1.25.0`. Harmless; converge on the next bump.
+9. **Product Portfolio needs owner actions**: the read-only app `DevMoto-ProductPortfolio`
+   is created and installed (2026-12-06); still to do — apply eks-prod's units, then
+   populate `commerce-intel/shopify/devmoto-portfolio` (app client ID/secret) and
+   `commerce-intel/product-portfolio/devmoto-operators`; decide SKU guideline open
+   decisions D1–D5. The repo is enrolled in github_policy-as-code (2026-12-06).
 
 Closed since 2026-09-20, for the trail: infra repos uncommitted (fixed 2026-09-20);
 `terraform`#4/`eks`#5 unmerged (merged 2026-09-20); no module tags (all tagged
