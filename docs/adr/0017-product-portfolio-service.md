@@ -66,9 +66,10 @@ What existed on 2026-12-06:
   spells out the `make verify` steps because the controller recognises Go CI only by a
   literal `go test`/`go build` and would otherwise overwrite an existing `ci.yml` (a
   controller gap to fix: recognise make-based CI, never overwrite).
-- Shopify app `DevMoto-ProductPortfolio` created and installed by the owner. Its
-  credentials go into `commerce-intel/shopify/devmoto-portfolio` once eks-prod's unit
-  creates that secret; the first sync verifies the granted scopes (read-only).
+- Shopify app `DevMoto-ProductPortfolio` created and installed by the owner; its
+  credentials are stored in `commerce-intel/shopify/devmoto-portfolio` (created by hand,
+  then imported into Terraform state, eks-prod#31). The first sync verifies the granted
+  scopes (read-only).
 
 ## Finding: shared `schema_migrations` collision (affects shop_ingestor and shop_analytics)
 `shop_platform/db.Migrate` records versions in an unqualified `schema_migrations` table.
