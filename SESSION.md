@@ -77,10 +77,31 @@ default, since this account isn't on GitHub Enterprise). See
 - SKU guideline now versioned here: [`docs/sku-guideline/`](docs/sku-guideline/README.md)
   (v1.1 baseline, v1.2 evidence review with open decisions D1–D5; ADR-0018).
 - Platform agent map: [`docs/agent-topology.md`](docs/agent-topology.md).
-- Branches prepared (local, unpushed): `eks-prod` `feat/product-portfolio` (ECR, two
-  secret shells, Pod Identity; ECR/secrets plan cleanly), `eks-lifecycle`
-  `feat/retain-product-portfolio`, `eks-prod-gitops` `feat/shop-product-portfolio`
-  (manifests under `apps/commerce-intel/`, not wired into `clusters/eks-prod`).
+- Merged by end of day (nothing applied yet): eks-prod #30–#32 (Product Portfolio ECR,
+  secrets, Pod Identity role; account GitHub OIDC provider), eks-lifecycle #12/#14
+  (retain them), eks-prod-gitops #2/#3 (manifests, not wired into `clusters/eks-prod`),
+  terraform #26 (`github_oidc/provider` + `github_oidc/role` v1.0.0), this repo #15–#17.
+- Both Product Portfolio secrets were created by hand with values and then imported into
+  Terraform state (eks-prod#31). Live check: RDS `commerce-intel` available (PG 16.13),
+  never connected to; all app ECR repos empty; no GitHub OIDC provider until the next `up`.
+- Product Portfolio runs in **single-operator mode** (no sign-in; port-forward is the
+  access control) — its ADR 0003; ADR-0017 decision 7.
+
+### Open proposals (discussed 2026-12-06, not decided — no ADR yet)
+- **`shop_ingestor` as the single path for live Shopify data.** Recommendation: every live
+  read from Shopify into the platform's stores goes through the ingestor (webhooks as
+  change notifications + reconciliation polling, ADR-0012/0016); other services read its
+  tables read-only and consume its events. Exceptions: `shop_backup` (independent by
+  design, ADR-0015) and documented interim adapters with a handover (Product Portfolio,
+  ADR-0017). Preconditions for the handover: ingestor tables carry inventory item IDs and
+  unit cost, both `on_hand` and `available`, and inventory history is persisted from
+  `inventory.changed` (proposed owner: Product Portfolio). Record as an ADR-0016 addendum
+  once agreed.
+- **Keycloak for user SSO.** Owner intends to deploy it. Points to settle first: it is
+  unavailable while `eks-prod` is torn down (DB can live in the retained RDS); browser SSO
+  needs a reachable hostname (no ingress today, ADR-0014); overlap with IAM Identity
+  Center. Keep it separate from CI identity (GitHub OIDC). A cluster-scoped config repo
+  name (not `shop_`-prefixed) fits the shared cluster.
 
 ## Current state (2026-11-29)
 
@@ -146,14 +167,15 @@ default, since this account isn't on GitHub Enterprise). See
    record migrations in `public.schema_migrations` with overlapping versions 0001–0003;
    the second to migrate skips them. Fix before either deploys (ADR-0017 "Finding").
 
-8. **No image push path for any app.** ADR-0013's GitHub OIDC provider and per-app ECR
-   push roles don't exist yet, so no app (including Product Portfolio) can be released.
+8. **No image push path for any app yet.** The GitHub OIDC provider is merged
+   (`eks-prod` `us-east-1/account/github_oidc`) and is created by the next `up`. Still to
+   build: per-app push roles (`workloads/commerce-intel/github_push/<app>`, module
+   `github_oidc/role`) and each app's CI push job — Product Portfolio first.
 
-9. **Product Portfolio needs owner actions**: the read-only app `DevMoto-ProductPortfolio`
-   is created and installed (2026-12-06); still to do — apply eks-prod's units, then
-   populate `commerce-intel/shopify/devmoto-portfolio` (app client ID/secret); decide SKU
-   guideline open decisions D1–D5. The operators secret is not needed: the service runs
-   in single-operator mode (no sign-in) while the owner is the only cluster user. The repo is enrolled in github_policy-as-code (2026-12-06).
+9. **Product Portfolio owner actions remaining**: run `eks-lifecycle up` for its units;
+   decide SKU guideline open decisions D1–D5. Done 2026-12-06: app created/installed,
+   credentials stored and imported, repo enrolled in github_policy-as-code. The operators
+   secret is unused in single-operator mode.
 
 Closed since 2026-09-20, for the trail: infra repos uncommitted (fixed 2026-09-20);
 `terraform`#4/`eks`#5 unmerged (merged 2026-09-20); no module tags (all tagged
