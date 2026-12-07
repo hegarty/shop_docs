@@ -65,8 +65,13 @@ run), not an AWS-native CodeBuild/CodePipeline:
 - AWS authentication is **GitHub OIDC → `sts:AssumeRoleWithWebIdentity`**, so there are no
   long-lived AWS keys. Each app gets its own role whose trust policy is pinned to
   `repo:hegarty/shop_<app>:ref:refs/heads/main` and whose only permissions are pushing to
-  its own ECR repository. Roles and the OIDC provider live in `eks-prod`'s
-  `workloads/commerce-intel/` as retained (`foundation`) units.
+  its own ECR repository. **Amended 2026-12-06:** the OIDC provider is account-wide, so it
+  lives in `eks-prod` `us-east-1/account/github_oidc` (module `github_oidc/provider`, next
+  to `account/service_linked_roles`); the per-app roles live in
+  `workloads/commerce-intel/github_push/<app>` (module `github_oidc/role`, whose trust
+  requires the audience and pins exact subjects — wildcards are rejected). All are
+  retained (`foundation`) units. This is CI identity (machines → AWS) and is kept apart
+  from any user SSO (people → apps).
 - ECR repos are already `IMMUTABLE` with scan-on-push, so a tag can never be silently
   repointed. The GitOps repo still pins **tag + digest** (`image@sha256:…`).
 
