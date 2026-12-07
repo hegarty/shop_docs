@@ -151,9 +151,9 @@ default, since this account isn't on GitHub Enterprise). See
 
 9. **Product Portfolio needs owner actions**: the read-only app `DevMoto-ProductPortfolio`
    is created and installed (2026-12-06); still to do — apply eks-prod's units, then
-   populate `commerce-intel/shopify/devmoto-portfolio` (app client ID/secret) and
-   `commerce-intel/product-portfolio/devmoto-operators`; decide SKU guideline open
-   decisions D1–D5. The repo is enrolled in github_policy-as-code (2026-12-06).
+   populate `commerce-intel/shopify/devmoto-portfolio` (app client ID/secret); decide SKU
+   guideline open decisions D1–D5. The operators secret is not needed: the service runs
+   in single-operator mode (no sign-in) while the owner is the only cluster user. The repo is enrolled in github_policy-as-code (2026-12-06).
 
 Closed since 2026-09-20, for the trail: infra repos uncommitted (fixed 2026-09-20);
 `terraform`#4/`eks`#5 unmerged (merged 2026-09-20); no module tags (all tagged

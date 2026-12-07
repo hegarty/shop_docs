@@ -48,10 +48,13 @@ What existed on 2026-12-06:
 6. **Own Postgres schema in the shared RDS.** All tables, including its
    `schema_migrations`, in schema `product_portfolio` (see "Finding" below). No FK to
    `public.tenants`, which belongs to an undeployed service.
-7. **Interim operator authentication**: named operators with bcrypt hashes and roles in
-   Secrets Manager (`commerce-intel/product-portfolio/devmoto-operators`), signed session
-   cookie, CSRF tokens, audit rows for every write. Replace with the platform identity
-   system when one exists.
+7. **Operator authentication — single-operator mode (amended 2026-12-06).** The owner is
+   the only person with cluster access and the UI is reachable only by
+   `kubectl port-forward`, so cluster access is the access control: no sign-in, every
+   write audited under a configured `OPERATOR_ID`, CSRF/same-origin checks and a
+   localhost-only Host check kept. A tested password sign-in (`AUTH_MODE=operators`,
+   secret `commerce-intel/product-portfolio/devmoto-operators`) stays dormant. Switch to
+   it, or to SSO via IAM Identity Center, **before anyone else gets cluster access**.
 8. **Kit composition only from an authoritative BOM feed.** The guideline puts BOMs in
    Handled; no integration exists, so production shows composition as *unavailable*.
    A `-KIT` suffix is never treated as proof of composition.
