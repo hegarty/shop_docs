@@ -72,6 +72,12 @@ run), not an AWS-native CodeBuild/CodePipeline:
   requires the audience and pins exact subjects — wildcards are rejected). All are
   retained (`foundation`) units. This is CI identity (machines → AWS) and is kept apart
   from any user SSO (people → apps).
+  **Amended 2026-12-07:** the OIDC provider is **applied by a human** (owner's SSO admin
+  credentials, once). The `eks-lifecycle` platform role explicitly denies identity-plane
+  changes, including `iam:CreateOpenIDConnectProvider`, so automation can never add a
+  new way into the account; the first pipeline `up` after the provider merged failed on
+  exactly that deny. Once applied, the pipeline only plans it. The push roles are ordinary
+  IAM roles and are applied by the pipeline as usual.
 - ECR repos are already `IMMUTABLE` with scan-on-push, so a tag can never be silently
   repointed. The GitOps repo still pins **tag + digest** (`image@sha256:…`).
 
