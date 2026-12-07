@@ -30,6 +30,7 @@ day one to grow into a multi-tenant commerce-intelligence product. Full architec
 | [`hegarty/shop_analytics`](https://github.com/hegarty/shop_analytics) | Scheduler + analytics worker framework | ✅ implemented, CI green, **not deployed** |
 | [`hegarty/shop_notifier`](https://github.com/hegarty/shop_notifier) | Notification delivery | ✅ implemented, CI green (log-only Sender), **not deployed** |
 | [`hegarty/shop_backup`](https://github.com/hegarty/shop_backup) | Daily product + inventory backups to S3 (re-importable CSVs), Lambda outside EKS — ADR-0015 | 🟡 scaffold, governed; export not built yet |
+| [`hegarty/shop_product_portfolio`](https://github.com/hegarty/shop_product_portfolio) | Operator catalog view, SKU reservations, suppliers — ADR-0017 | 🟡 built, CI green, governed (policy-as-code, 2026-12-06); not deployed |
 | [`hegarty/shop_docs`](https://github.com/hegarty/shop_docs) | This repo — architecture, ADRs, runbook, roadmap | ✅ |
 | [`hegarty/terraform`](https://github.com/hegarty/terraform) | Reusable Terraform modules (shared, not `shop_`-prefixed) | ✅ every module `eks-prod` uses is tagged |
 | [`hegarty/eks-prod`](https://github.com/hegarty/eks-prod) | Terragrunt for the shared `eks-prod` cluster + commerce-intel's AWS resources | ✅ fully applied, live |
@@ -65,6 +66,21 @@ CodeQL) is applied via
 `shop_*` repo — it sets `enforcement: active` instead of that tool's own `evaluate`
 default, since this account isn't on GitHub Enterprise). See
 [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md).
+
+## Update 2026-12-06 — Product Portfolio
+
+- New service `shop_product_portfolio` (ADR-0017): read-only Shopify adapter (own app,
+  interim until ADR-0016's catalog exists), catalog projection + inventory observations
+  in schema `product_portfolio`, SKU reservations against the versioned guideline,
+  suppliers. Full deterministic suite and container release check pass locally; see that
+  repo's `SESSION.md`. Not deployed (see gaps 7–9).
+- SKU guideline now versioned here: [`docs/sku-guideline/`](docs/sku-guideline/README.md)
+  (v1.1 baseline, v1.2 evidence review with open decisions D1–D5; ADR-0018).
+- Platform agent map: [`docs/agent-topology.md`](docs/agent-topology.md).
+- Branches prepared (local, unpushed): `eks-prod` `feat/product-portfolio` (ECR, two
+  secret shells, Pod Identity; ECR/secrets plan cleanly), `eks-lifecycle`
+  `feat/retain-product-portfolio`, `eks-prod-gitops` `feat/shop-product-portfolio`
+  (manifests under `apps/commerce-intel/`, not wired into `clusters/eks-prod`).
 
 ## Current state (2026-11-29)
 
@@ -125,6 +141,19 @@ default, since this account isn't on GitHub Enterprise). See
 
 6. **Go directive inconsistency across the four Go repos** (still true): `shop_notifier`
    is `go 1.25.14`, the other three `go 1.25.0`. Harmless; converge on the next bump.
+
+7. **Shared `schema_migrations` collision.** `shop_ingestor` and `shop_analytics` both
+   record migrations in `public.schema_migrations` with overlapping versions 0001–0003;
+   the second to migrate skips them. Fix before either deploys (ADR-0017 "Finding").
+
+8. **No image push path for any app.** ADR-0013's GitHub OIDC provider and per-app ECR
+   push roles don't exist yet, so no app (including Product Portfolio) can be released.
+
+9. **Product Portfolio needs owner actions**: the read-only app `DevMoto-ProductPortfolio`
+   is created and installed (2026-12-06); still to do — apply eks-prod's units, then
+   populate `commerce-intel/shopify/devmoto-portfolio` (app client ID/secret) and
+   `commerce-intel/product-portfolio/devmoto-operators`; decide SKU guideline open
+   decisions D1–D5. The repo is enrolled in github_policy-as-code (2026-12-06).
 
 Closed since 2026-09-20, for the trail: infra repos uncommitted (fixed 2026-09-20);
 `terraform`#4/`eks`#5 unmerged (merged 2026-09-20); no module tags (all tagged

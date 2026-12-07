@@ -18,6 +18,8 @@ gaps. For the longer-arc plan (the original brief and how it breaks into milesto
 | [`shop_ingestor`](https://github.com/hegarty/shop_ingestor) | Shopify webhook receiver, reconciliation, normalization |
 | [`shop_analytics`](https://github.com/hegarty/shop_analytics) | Scheduler + analytics worker framework + jobs |
 | [`shop_notifier`](https://github.com/hegarty/shop_notifier) | Notification delivery (SMS first, vendor-agnostic) |
+| [`shop_backup`](https://github.com/hegarty/shop_backup) | Daily product + inventory backups to S3 (Lambda outside EKS) |
+| [`shop_product_portfolio`](https://github.com/hegarty/shop_product_portfolio) | Operator catalog view, SKU reservations, suppliers (ADR-0017) |
 | [`eks-prod`](https://github.com/hegarty/eks-prod) | Terragrunt config for the shared EKS cluster this platform (and future unrelated projects) runs on |
 | [`terraform`](https://github.com/hegarty/terraform) | Reusable, tag-versioned Terraform modules. This platform's new modules are in open PR [#4](https://github.com/hegarty/terraform/pull/4), not yet merged. |
 
@@ -33,5 +35,8 @@ gaps. For the longer-arc plan (the original brief and how it breaks into milesto
 - [local-development.md](docs/local-development.md) — running services locally
 - [deployment.md](docs/deployment.md) — the ordered runbook for standing up the platform
 - [disaster-recovery.md](docs/disaster-recovery.md) — data ownership, recovery procedures
+- [agent-topology.md](docs/agent-topology.md) — which agent/repo owns what, write surfaces, hand-offs
+- [sku-guideline/](docs/sku-guideline/README.md) — the versioned DevMoto SKU Construction Standard (current: [v1.2](docs/sku-guideline/current.html))
+- [invoice-cost-integration.md](docs/invoice-cost-integration.md) — proposed integration point for invoice-derived costs
 - [adr/](docs/adr/README.md) — architecture decision records
 - [roadmap/](roadmap/README.md) — the original brief and its milestone breakdown

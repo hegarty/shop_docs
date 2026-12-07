@@ -163,6 +163,24 @@ CREATE TABLE notification_channels (
 );
 ```
 
+## Product Portfolio schema (owned by `shop_product_portfolio`)
+
+Everything lives in Postgres schema **`product_portfolio`**, including that service's own
+`schema_migrations` (see ADR-0017's finding on the shared table in `public`). Migration
+files are the source of truth: `shop_product_portfolio/migrations/`. Every table carries
+`tenant_id`; there is no FK to `public.tenants` (owned by the undeployed ingestor).
+
+| Table | Written by | Holds |
+|---|---|---|
+| `catalog_products`, `catalog_variants`, `catalog_inventory_items`, `catalog_locations` | sync | Projection of Shopify keyed on GIDs; exact SKU plus a comparison key; removed items marked, never deleted |
+| `catalog_sku_history` | sync | Every SKU value an inventory item has carried |
+| `inventory_observations` | sync | Change points per item × location × metric (`on_hand`, `available`), with source and confirmation time |
+| `kit_components` | sync | Kit BOM lines from an authoritative feed only |
+| `sync_runs` | sync | Run status, counts, composition availability |
+| `sku_reservations` | operator (workflow 1), sync (reconciliation) | Reserved SKUs, guideline version, match to stable IDs or conflict candidates |
+| `suppliers`, `supplier_inventory_items` | operator (workflow 2) | Suppliers and links to inventory item IDs |
+| `audit_events` | operator writes, sync reconciliation | Who did what, when |
+
 ## Multi-tenancy
 
 Every table above is tenant-scoped by a plain `tenant_id` foreign key column and row-level
