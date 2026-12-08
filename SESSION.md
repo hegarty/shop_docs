@@ -30,7 +30,7 @@ day one to grow into a multi-tenant commerce-intelligence product. Full architec
 | [`hegarty/shop_analytics`](https://github.com/hegarty/shop_analytics) | Scheduler + analytics worker framework | ✅ implemented, CI green, **not deployed** |
 | [`hegarty/shop_notifier`](https://github.com/hegarty/shop_notifier) | Notification delivery | ✅ implemented, CI green (log-only Sender), **not deployed** |
 | [`hegarty/shop_backup`](https://github.com/hegarty/shop_backup) | Daily product + inventory backups to S3 (re-importable CSVs), Lambda outside EKS — ADR-0015 | 🟡 scaffold, governed; export not built yet |
-| [`hegarty/shop_product_portfolio`](https://github.com/hegarty/shop_product_portfolio) | Operator catalog view, SKU reservations, suppliers — ADR-0017 | 🟡 built, CI green, governed (policy-as-code, 2026-12-06); not deployed |
+| [`hegarty/shop_product_portfolio`](https://github.com/hegarty/shop_product_portfolio) | Operator catalog view, SKU reservations, suppliers — ADR-0017 | 🟢 deployed 2026-12-08 (`v20261207-1056dcaf75fd`, single-operator); syncing every 15 min |
 | [`hegarty/shop_docs`](https://github.com/hegarty/shop_docs) | This repo — architecture, ADRs, runbook, roadmap | ✅ |
 | [`hegarty/terraform`](https://github.com/hegarty/terraform) | Reusable Terraform modules (shared, not `shop_`-prefixed) | ✅ every module `eks-prod` uses is tagged |
 | [`hegarty/eks-prod`](https://github.com/hegarty/eks-prod) | Terragrunt for the shared `eks-prod` cluster + commerce-intel's AWS resources | ✅ fully applied, live |
@@ -66,6 +66,42 @@ CodeQL) is applied via
 `shop_*` repo — it sets `enforcement: active` instead of that tool's own `evaluate`
 default, since this account isn't on GitHub Enterprise). See
 [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md).
+
+## Update 2026-12-07/08 — Product Portfolio deployed (first app on eks-prod)
+
+Live since 2026-12-08 01:41 UTC: `commerce-intel/shop-product-portfolio`, image
+`v20261207-1056dcaf75fd@sha256:18bd13f3…` (linux/arm64), applied by the Flux Kustomization
+`clusters/eks-prod/commerce-intel.yaml`. Migrations at version 2 in schema
+`product_portfolio`; first sync 01:45: 211 products, 584 variants, 1,902 inventory
+observations; kit composition unavailable (no BOM feed, by design). `live-smoke.sh` passed
+(rollout, image pin, `/healthz` `/readyz`, `/catalog`, foreign Host → 421, last sync).
+Access: `kubectl -n commerce-intel port-forward svc/shop-product-portfolio 8080:80`.
+
+How it got there, and what each step taught (details in each repo's SESSION):
+- **GitHub OIDC provider applied by hand** (ADR-0013 amendment 2026-12-07); the pipeline
+  now plans it as "No changes".
+- **Image push path built** (closes gap 8 for this app): push role
+  `github-shop-product-portfolio-ecr-push` and the CI `release` job (shop_product_portfolio
+  #13). Promotion is the human PR (eks-prod-gitops #5).
+- **GitHub immutable OIDC subject.** New repos send
+  `repo:OWNER@OWNER_ID/REPO@REPO_ID:ref:…`, not `repo:OWNER/REPO:ref:…`; the first push was
+  refused. `github_oidc/role` v1.1.0 accepts the ID form (terraform#29, eks-prod#37). Check
+  `gh api repos/OWNER/REPO/actions/oidc/customization/sub` before writing any trust policy.
+- **eks-prod is arm64-only** (Karpenter pool requires arm64; system nodes t4g). The first
+  image was built on an amd64 runner — never promote `v20261207-4bbd341cb8b5`. Release jobs
+  build on `ubuntu-24.04-arm` and refuse a non-arm64 image (shop_product_portfolio #14).
+- **Named `USER` vs `runAsNonRoot`.** The first rollout failed `CreateContainerConfigError`
+  (the kubelet can't verify a named user is non-root). Fixed with UID 65532 in the
+  manifests (eks-prod-gitops #6) and the Dockerfile (#15, with a test). Plain Docker smoke
+  tests can't catch this.
+- **eks-lifecycle waits instead of checking once** (eks-lifecycle #18): Verify re-checks
+  until a deadline (a DaemonSet pod pinned to a node Karpenter removed failed a one-shot
+  check); AppsUp waits for every Flux Kustomization to apply and be Ready. The read-only
+  role needed RBAC to see Flux objects — `AmazonEKSViewPolicy` covers built-in kinds only
+  (terraform#28, eks-prod#36).
+- Not yet released: #15's merge produced no CI run (GitHub 502 during the merge), so the
+  image with the numeric `USER` ships with the next merge to `main`. Not urgent — the
+  manifests already set the UID.
 
 ## Update 2026-12-06 — Product Portfolio
 
@@ -167,13 +203,14 @@ default, since this account isn't on GitHub Enterprise). See
    record migrations in `public.schema_migrations` with overlapping versions 0001–0003;
    the second to migrate skips them. Fix before either deploys (ADR-0017 "Finding").
 
-8. **No image push path for any app yet.** The GitHub OIDC provider is merged
-   (`eks-prod` `us-east-1/account/github_oidc`) and is created by the next `up`. Still to
-   build: per-app push roles (`workloads/commerce-intel/github_push/<app>`, module
-   `github_oidc/role`) and each app's CI push job — Product Portfolio first.
+8. **Image push path exists only for Product Portfolio** (2026-12-08). `shop_ingestor`,
+   `shop_analytics` and `shop_notifier` each still need a push role
+   (`workloads/commerce-intel/github_push/<app>`, `github_oidc/role` ≥ v1.1.0, with the
+   repo's immutable subject) and a CI `release` job on an arm64 runner — copy
+   shop_product_portfolio's. Their Dockerfiles must use a numeric `USER`.
 
-9. **Product Portfolio owner actions remaining**: run `eks-lifecycle up` for its units;
-   decide SKU guideline open decisions D1–D5. Done 2026-12-06: app created/installed,
+9. **Product Portfolio owner actions remaining**: decide SKU guideline open decisions
+   D1–D5 (reservations stay blocked until then). Deployed 2026-12-08. Done 2026-12-06: app created/installed,
    credentials stored and imported, repo enrolled in github_policy-as-code. The operators
    secret is unused in single-operator mode.
 

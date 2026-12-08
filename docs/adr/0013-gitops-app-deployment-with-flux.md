@@ -78,6 +78,14 @@ run), not an AWS-native CodeBuild/CodePipeline:
   new way into the account; the first pipeline `up` after the provider merged failed on
   exactly that deny. Once applied, the pipeline only plans it. The push roles are ordinary
   IAM roles and are applied by the pipeline as usual.
+  **Amended 2026-12-08 (first release, Product Portfolio):** (1) Pin the subject in the
+  form the repo actually sends. Repos with GitHub's immutable subject
+  (`gh api repos/OWNER/REPO/actions/oidc/customization/sub` → `use_immutable_subject:
+  true`) send `repo:OWNER@OWNER_ID/REPO@REPO_ID:ref:refs/heads/main`; `github_oidc/role`
+  ≥ v1.1.0 accepts it, and the numeric IDs also stop a renamed or re-created repo from
+  matching. (2) eks-prod nodes are **arm64 only**, so the release job builds on an arm64
+  runner and fails unless the image is `linux/arm64`. (3) Images must set a numeric
+  `USER`: the manifests' `runAsNonRoot` can't verify a named one.
 - ECR repos are already `IMMUTABLE` with scan-on-push, so a tag can never be silently
   repointed. The GitOps repo still pins **tag + digest** (`image@sha256:…`).
 
@@ -144,6 +152,8 @@ except a human's own GitHub session.** App CI never gets a token for it.
   that holds that digest survives.
 - Flux polls GitHub over the NAT gateway every minute — negligible traffic. A GitHub
   outage delays deploys; it doesn't affect running apps.
-- Prerequisites still to build: the GitHub OIDC provider and per-app push roles in
-  `eks-prod` (none exist yet), the CI push job in each app repo, and the `eks-lifecycle`
-  teardown step above.
+- Prerequisites: ~~the GitHub OIDC provider~~ (applied 2026-12-07); push role and CI
+  release job — done for Product Portfolio (2026-12-08), still to do for the other apps;
+  `eks-lifecycle` `up` now waits for every Flux Kustomization (eks-lifecycle #18); the
+  `down` teardown step above (suspend, prune, wait for load balancers) is still to build,
+  and required before the first app that owns a load balancer.
