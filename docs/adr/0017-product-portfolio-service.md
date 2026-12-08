@@ -70,6 +70,11 @@ What existed on 2026-12-06:
   credentials are stored in `commerce-intel/shopify/devmoto-portfolio` (created by hand,
   then imported into Terraform state, eks-prod#31). The first sync verifies the granted
   scopes (read-only).
+- **Deployed 2026-12-08** (eks-prod-gitops #5, #6): `v20261207-1056dcaf75fd`
+  (linux/arm64), single-operator mode, Flux Kustomization `commerce-intel`. Schema at
+  migration 2; first sync loaded 211 products / 584 variants / 1,902 inventory
+  observations; `scripts/live-smoke.sh` passed. Images are pushed by the repo's CI
+  `release` job through GitHub OIDC (ADR-0013).
 
 ## Finding: shared `schema_migrations` collision (affects shop_ingestor and shop_analytics)
 `shop_platform/db.Migrate` records versions in an unqualified `schema_migrations` table.
@@ -85,7 +90,7 @@ per-service schemas, or a service column in the bookkeeping table (owners:
   acceptable at ~210 products every 15 minutes.
 - New AWS resources in `eks-prod` `workloads/commerce-intel/`: ECR repository, two secret
   shells (retained across `eks-lifecycle down`), a Pod Identity role reading three secrets.
-- Deploying needs the platform's still-missing image push path (ADR-0013 prerequisite:
-  GitHub OIDC push roles); until then the GitOps manifests are prepared but not wired in.
+- Deploying needed the platform's image push path (ADR-0013: GitHub OIDC push roles);
+  Product Portfolio was the first app to use it (2026-12-08).
 - Invoice-derived costs, cost approval, manual stock adjustments and realized P&L are out
   of scope; the integration point is in [invoice-cost-integration.md](../invoice-cost-integration.md).
