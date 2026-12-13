@@ -31,6 +31,7 @@ day one to grow into a multi-tenant commerce-intelligence product. Full architec
 | [`hegarty/shop_notifier`](https://github.com/hegarty/shop_notifier) | Notification delivery | ✅ implemented, CI green (log-only Sender), **not deployed** |
 | [`hegarty/shop_backup`](https://github.com/hegarty/shop_backup) | Daily product + inventory backups to S3 (re-importable CSVs), Lambda outside EKS — ADR-0015 | 🟡 scaffold, governed; export not built yet |
 | [`hegarty/shop_product_portfolio`](https://github.com/hegarty/shop_product_portfolio) | Operator catalog view, SKU reservations, suppliers — ADR-0017 | 🟢 deployed 2026-12-08 (`v20261207-1056dcaf75fd`, single-operator); syncing every 15 min |
+| [`hegarty/shop_keycloak`](https://github.com/hegarty/shop_keycloak) | DevMoto identity: Keycloak realm config as code, images, post-deploy suite, runbooks — ADR-0019 | 🟢 staging live and verified 2026-12-13; prod rolling out |
 | [`hegarty/shop_docs`](https://github.com/hegarty/shop_docs) | This repo — architecture, ADRs, runbook, roadmap | ✅ |
 | [`hegarty/terraform`](https://github.com/hegarty/terraform) | Reusable Terraform modules (shared, not `shop_`-prefixed) | ✅ every module `eks-prod` uses is tagged |
 | [`hegarty/eks-prod`](https://github.com/hegarty/eks-prod) | Terragrunt for the shared `eks-prod` cluster + commerce-intel's AWS resources | ✅ fully applied, live |
@@ -66,6 +67,28 @@ CodeQL) is applied via
 `shop_*` repo — it sets `enforcement: active` instead of that tool's own `evaluate`
 default, since this account isn't on GitHub Enterprise). See
 [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md).
+
+## Update 2026-12-13 — DevMoto identity (Keycloak, ADR-0019 Accepted)
+
+- **Live:** staging Keycloak `https://auth.staging.devmoto.us` (issuer
+  `/realms/devmoto`) and the staging app `https://app.staging.devmoto.us` (OIDC sign-in,
+  image `v20261213-bf8a8abeacc1`). `make verify-postdeploy` passed 22/22 on staging:
+  passkey sign-in, token validation, app authorization and logout, and public exposure
+  (admin/management paths 404, management ports closed, HTTPS only).
+- **Edge:** retained ALB `devmoto-edge` + WAF `devmoto-edge-paths`; certificate for
+  auth./app. (+ staging); all records hand-added to the `devmoto.us` zone (Gmail records
+  untouched). `eks-lifecycle down` now also retains the internet gateway and public route.
+- **Admin:** staging admin console via `kubectl port-forward` only; the owner's admin
+  uses a hardware key; the bootstrap admin is retired.
+- **Production:** database `keycloak` and secrets created; Keycloak prod is the
+  `eks-prod-gitops` bootstrap PR (same digests as verified staging). Then the owner's
+  prod admin and retiring prod's bootstrap admin.
+- **Blocked on SES production access** (requested 2026-12-13): no invitation email can be
+  sent, so no DevMoto user can enrol a passkey yet. The production app stays
+  single-operator (port-forward) until a production user has enrolled; then
+  `components/portfolio-oidc` publishes it at `https://app.devmoto.us`.
+- Lessons, now in ADR-0019 "Amendments": master realm `frontendUrl`, Yubico attestation
+  roots in the truststore, SES sandbox recipient checks.
 
 ## Update 2026-12-07/08 — Product Portfolio deployed (first app on eks-prod)
 

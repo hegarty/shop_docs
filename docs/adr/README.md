@@ -21,3 +21,4 @@ every choice made.
 - [0016 - Real-time catalog, inventory and customer ingestion](0016-real-time-catalog-inventory-and-customer-ingestion.md)
 - [0017 - Product Portfolio service](0017-product-portfolio-service.md)
 - [0018 - Versioned SKU guideline; tools gate on its ambiguities](0018-versioned-sku-guideline.md)
+- [0019 - Keycloak as the DevMoto identity provider, runtime-independent (partly supersedes ADR-0014 ingress)](0019-keycloak-identity-provider.md)
