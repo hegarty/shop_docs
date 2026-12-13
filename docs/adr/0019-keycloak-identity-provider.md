@@ -84,10 +84,13 @@ Facts found while preparing this (2026-12-08):
 - **Observability:** JSON logs go to the existing collectors, and metrics are scraped
   through a ServiceMonitor.
 
-### Public exposure: a persistent, Terraform-owned edge
+### Public exposure: a Terraform-owned edge that follows the cluster
 One internet-facing ALB, `devmoto-edge`, with one ACM certificate and Route 53 aliases,
-in `eks-prod/us-east-1/workloads/identity/edge`. It is **retained** by `eks-lifecycle
-down`. Workloads attach to its target groups by name, using the AWS Load Balancer
+in `eks-prod/us-east-1/workloads/identity/edge`. *Amended 2026-12-13:* it is
+**ephemeral**: `eks-lifecycle up` creates it and `down` destroys it, so it costs nothing
+while the cluster is down. `workloads/identity/dns` points the four hostnames at
+whichever ALB exists (see the amendment below). The hostnames never change; only the ALB
+behind them does. Workloads attach to its target groups by name, using the AWS Load Balancer
 Controller's TargetGroupBinding with `instance` targets on a NodePort (pod IPs aren't
 routable).
 
@@ -115,10 +118,10 @@ routable).
   `http://localhost:8080`, so its issuer, login pages and the console's sign-in stay on
   that private path (otherwise the console signs in against the public hostname, which
   404s `/realms/master`). The reconciler uses the in-cluster Service.
-- **The edge's network path is retained too.** `eks-lifecycle down` keeps the VPC's
-  internet gateway and public route (free), not only the ALB: the ALB's public addresses
-  block detaching the gateway, and without the route the hostnames hang. NAT stays
-  disposable.
+- **The VPC's public path is retained.** `eks-lifecycle down` keeps the internet
+  gateway and public route (free). This was first needed when the ALB was retained (its
+  public addresses blocked detaching the gateway); it is kept because it costs nothing.
+  NAT stays disposable.
 
 ### DNS: records added by hand to the existing zone
 The DevMoto records go into the management account's `devmoto.us` zone **by hand**,
@@ -133,8 +136,10 @@ touched. eks-prod Terraform creates the AWS side and outputs exactly what to add
 - `workloads/identity/ses` (retained): it outputs `dns_records`, three DKIM CNAMEs
   plus MX and SPF TXT for `mail.auth.devmoto.us`.
 
-About eleven records, added once. They stay valid as long as the retained ALB and
-certificate exist, so EKS rebuilds and the Fargate cutover never touch DNS.
+About eleven records, added once. *Amended 2026-12-13:* the four hostname records are no
+longer hand-added CNAMEs: `workloads/identity/dns` manages them as alias A records,
+because the ALB is now recreated on every `up`. Everything else (ACM validation, SES)
+stays hand-added and never changes with rebuilds.
 
 Rejected alternatives:
 - **A cross-account role into the management account for Terraform.** It would put
@@ -295,14 +300,28 @@ cluster over a shared network path. See `shop_keycloak docs/fargate-migration.md
 - **New moving parts:** the AWS Load Balancer Controller (host-network webhooks), SES
   (sandbox until production access is granted), and a second Flux Kustomization per
   environment.
-- **Staging costs more:** a second Keycloak (2 pods), a staging app, and about $16 a
-  month plus LCU for the ALB, which stays up while the cluster is down.
+- **Staging costs more:** a second Keycloak (2 pods) and a staging app, only while the
+  cluster is up. The shared ALB and WAF (about $22–26 a month if always on) are created
+  and destroyed with the cluster.
 - **Sign-in depends on `commerce-intel`'s availability** (see the database trade-offs).
 - **The app is now public.** Its authorization is now internet-facing; `shop_product_portfolio`
   ADR 0008 covers sessions, CSRF and host pinning.
 
 ## Amendments from the rollout (2026-12-12 to 2026-12-13)
-- **DNS stays hand-managed** in the existing zone (above); delegated zones were rejected.
+- **DNS stays in the existing zone** (above); delegated zones were rejected.
+- **Ephemeral edge (2026-12-13).** The owner chose not to pay for an idle ALB. The ALB
+  and WAF are now disposable, and `eks-prod` `workloads/identity/dns` writes the four
+  hostname records (alias A) in the management account's `devmoto.us` zone through role
+  `eks-prod-devmoto-edge-records` (landingzone, module
+  `route53/scoped_record_writer_role`). Route 53's `ChangeResourceRecordSets` condition
+  keys limit that role to exactly `auth.`, `app.`, `auth.staging.` and
+  `app.staging.devmoto.us`, types A/AAAA, so the apex, MX/Gmail, Shopify, ACM and SES
+  records stay out of reach. It is assumable only by `eks-lifecycle-platform` and the
+  owner's SSO admin role in 868150784168. This reverses the earlier rejection of
+  management-account access: the earlier concern was a near-admin CodeBuild role inside
+  the organization's most privileged account; with these conditions its reach there is
+  four hostnames, the same blast radius the ALB already had. Rejected alternatives:
+  CloudFront in front (more moving parts behind a CDN) and delegated subzones.
 - **WAF for encoded paths** on the edge (see Public exposure).
 - **`master` realm `frontendUrl` = `http://localhost:8080`.** Applying it changes the
   master token issuer mid-import, so the first reconcile after it fails once and the Job's
