@@ -87,8 +87,8 @@ default, since this account isn't on GitHub Enterprise). See
     `make verify-postdeploy` locally.
 - **Still to do:**
   - check the allow-list after the next `up`;
-  - the portfolio's mapping of Keycloak groups to app permissions, before any second
-    user;
+  - before any second user, a live check that a `devmoto-viewers` account can't write.
+    Groups already map to app roles through `devmoto-app` client roles;
   - a startup check for the portfolio's session key;
   - a rate-based rule, managed rules and Keycloak release alerts before relaxing the
     allow-list.
