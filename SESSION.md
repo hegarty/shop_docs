@@ -68,6 +68,20 @@ CodeQL) is applied via
 default, since this account isn't on GitHub Enterprise). See
 [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md).
 
+## Update 2026-12-15 — SKU guideline v1.3; GS1 barcodes requested
+
+- **Existing SKUs are frozen** (owner decision): the 3PL uses them. Guideline v1.3
+  governs new SKUs only and retires the mapping/migration sections; ADR-0018 is amended.
+- **D1–D5 closed** as recommended (fitment codes + `RTM`, §4 table order, no `1PK`,
+  `MXW-` only, `HDW` category). `shop_product_portfolio` implements v1.3 in the same
+  release (`internal/skuguide`).
+- **GS1 / UPC:** the 3PL asked for GS1 UPCs. `MXW-` and `DM-` are DevMoto's own brands,
+  so DevMoto assigns GTINs for house, `MXW-` and `DM-` variants (about 417 variants);
+  `sku-` Collective items keep their brand owners' barcodes. Still to decide: the
+  prefix capacity and whether the 3PL also needs case-level GTIN-14s. Then: an ADR on GS1
+  identifiers and a portfolio "assign GTIN" workflow, which needs its own ADR because
+  it would be a third write workflow.
+
 ## Update 2026-12-14/15 — DevMoto production sign-in live; edge source allow-list
 
 - **Production live (2026-12-14):**
