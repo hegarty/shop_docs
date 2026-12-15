@@ -3,9 +3,11 @@
 ## Status
 **Accepted (2026-12-13).** Proposed 2026-12-08. Staging passed `make verify-postdeploy`
 (22/22) on 2026-12-13 against `https://auth.staging.devmoto.us` and
-`https://app.staging.devmoto.us`. Production Keycloak is being rolled out with the same
-image digests. See "Rollout status" at the end, and "Amendments from the rollout" for what
-changed from the proposal.
+`https://app.staging.devmoto.us`. Production went live on 2026-12-14: Keycloak at
+`https://auth.devmoto.us` and the app signing in through it at `https://app.devmoto.us`.
+*Amended 2026-12-14:* every hostname answers only an owner-maintained source allow-list
+(see "Source allow-list"). See "Rollout status" at the end, and "Amendments from the
+rollout" for what changed from the proposal.
 
 This ADR **partly supersedes ADR-0014**, which says the cluster has "no inbound internet
 path at all". This ADR adds exactly one: a Terraform-owned ALB that routes only the
@@ -339,16 +341,72 @@ cluster over a shared network path. See `shop_keycloak docs/fargate-migration.md
   recipient. Invitations therefore wait for SES production access rather than widening
   the IAM policy.
 
-## Rollout status (2026-12-13)
-- **Done:** Terraform modules tagged; identity units applied and retained (certificate,
-  ALB + WAF, SES, ECR, GitHub OIDC roles, secret shells); all DNS records added; SES
-  domain verified (DKIM and MAIL FROM); staging Keycloak and the staging app live;
-  staging admin with a hardware key, bootstrap admin retired; staging `make
-  verify-postdeploy` 22/22. Production database and secrets created.
-- **In progress:** production Keycloak (`eks-prod-gitops` bootstrap PR), then the
-  production admin and retiring its bootstrap admin.
-- **Waiting:** SES production access (requested 2026-12-13). Until then no invitation
-  email can be sent, so no DevMoto user can enrol a passkey, staging's physical-device
-  check can't run, and the production app stays single-operator.
-- **Last:** include `components/portfolio-oidc` in the production app (OIDC sign-in at
-  `https://app.devmoto.us`) once a production user has enrolled a passkey.
+## Amendment 2026-12-14: source allow-list on the edge
+
+**Decision.** The WAF web ACL `devmoto-edge-paths` gains a rule at priority 0 that
+returns 403 "Forbidden" to every source address not on an allow-list. It runs before the
+encoded-path rule, the routing and the HTTP→HTTPS redirect, and covers all four
+hostnames. The list is:
+- the addresses in SSM parameter `/eks-prod/edge/allowed-sources` (eks-prod account),
+  today the owner's home IPv4; and
+- the **current** public IPs of the eks-prod NAT gateways, read at apply time. The app
+  calls its issuer (`auth.devmoto.us`: discovery, token, JWKS) through the NAT, and the
+  NAT is disposable, so its address changes on every `up`.
+
+Implemented in `terraform` `edge/public_alb` v1.1.0 (`allowed_source_parameter`,
+`allowed_nat_gateway_ids`) and `eks-prod` #43. The owner changes the list with
+`eks-prod/scripts/edge/allowed-sources.sh set|add|remove`. The script writes the parameter
+and, if the edge exists, the live IP set too, so no apply is needed.
+
+**Why.** The owner asked whether internet-facing Keycloak can withstand AI-assisted
+attackers. The design already removes the credential attacks: passkey-only sign-in,
+registration off, invite-only, and the admin console and API unreachable publicly.
+What remains is a vulnerability in Keycloak's pre-authentication endpoints (login,
+token, discovery) or in the app. AI makes finding those cheaper, and nothing yet alerts
+on Keycloak security releases. With one user today, an allow-list removes that exposure
+at almost no cost, and the identity design is unchanged. Opening the edge again means
+removing one input; nothing needs redesigning.
+
+**Properties.**
+- **Fails closed.** A missing parameter fails the plan. An empty list, IPv6 (the ALB is
+  IPv4-only) or a prefix shorter than /8 fails a precondition, and the script refuses
+  the same.
+- **Addresses are kept out of Git.** They do appear in the edge unit's Terraform state,
+  as every input does.
+- The web ACL keeps its name, and the first apply changes it in place (plan: 1 to add,
+  1 to change, 0 to destroy; the ALB, listeners and DNS are untouched).
+
+**Consequences.**
+- From any address not on the list, all four hostnames return 403. That includes the
+  owner's phone on mobile data and any travel. A new home IP needs `allowed-sources.sh
+  set` from home.
+- GitHub-hosted runners are blocked, so `shop_keycloak`'s `postdeploy-staging` workflow
+  fails by design. `make verify-postdeploy` runs from an allowed address instead.
+
+**Before admitting a second user or relaxing the list:**
+- a rate-based WAF rule;
+- AWS managed rule groups (count mode first);
+- an alert on Keycloak security releases;
+- for users who move between networks, a private path (for example Tailscale) instead
+  of a wider list.
+
+## Rollout status (2026-12-15)
+- **Done:**
+  - Staging (2026-12-13): `make verify-postdeploy` passed 22/22.
+  - Production (2026-12-14): Keycloak live at `https://auth.devmoto.us`. The production
+    admin (`terence-admin`) uses a hardware key, and the bootstrap admin is retired.
+  - SES production access was granted, so invitation email works.
+  - The owner was invited in realm `devmoto`, enrolled a passkey, and signed in.
+  - `eks-prod-gitops` #12 published the app at `https://app.devmoto.us` with OIDC
+    sign-in (image `v20261213-bf8a8abeacc1`). The owner signed in with the passkey.
+  - The source allow-list (above) is merged.
+- **Rollout finding:** the app's OIDC mode reuses the `session_key` field of
+  `commerce-intel/product-portfolio/devmoto-operators`. That field held a value that
+  wasn't valid base64; single-operator mode never read it, so nothing had noticed. The
+  first OIDC pod crash-looped, while the old pod kept serving. The field was rotated
+  to 32 random bytes (Secrets Manager version `623ae5c9`) and the rollout completed.
+  Staging didn't catch it because it uses its own session secret.
+- **Next `eks-lifecycle up`:** the edge is created with the allow-list. Check from the
+  owner's address (200) and from another address (403), and that app sign-in through
+  the NAT still works.
+- **Deferred by the owner:** staging's physical-device check.
