@@ -68,6 +68,31 @@ CodeQL) is applied via
 default, since this account isn't on GitHub Enterprise). See
 [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md).
 
+## Update 2026-12-14/15 — DevMoto production sign-in live; edge source allow-list
+
+- **Production live (2026-12-14):**
+  - Keycloak at `https://auth.devmoto.us`, with SES production access granted.
+  - The owner was invited and enrolled a passkey in realm `devmoto`.
+  - `eks-prod-gitops` #12 switched the Product Portfolio to OIDC sign-in at
+    `https://app.devmoto.us`, and the owner signed in.
+  - Rollout finding: the reused `session_key` in the operators secret wasn't valid
+    base64. It was rotated, and the details are in ADR-0019 "Rollout status".
+- **Source allow-list (ADR-0019 amendment 2026-12-14):**
+  - The edge WAF now answers only the addresses in SSM `/eks-prod/edge/allowed-sources`
+    (owner's home IP) plus the eks-prod NAT's current IPs. Everyone else gets 403.
+  - Merged: `terraform` #35 (`edge/public_alb/v1.1.0`) and `eks-prod` #43. It takes
+    effect on the next `eks-lifecycle up`. The owner ran `down` on the night of
+    2026-12-14.
+  - GitHub-hosted runners can no longer reach the hostnames, so run
+    `make verify-postdeploy` locally.
+- **Still to do:**
+  - check the allow-list after the next `up`;
+  - before any second user, a live check that a `devmoto-viewers` account can't write.
+    Groups already map to app roles through `devmoto-app` client roles;
+  - a startup check for the portfolio's session key;
+  - a rate-based rule, managed rules and Keycloak release alerts before relaxing the
+    allow-list.
+
 ## Update 2026-12-13 — DevMoto identity (Keycloak, ADR-0019 Accepted)
 
 - **Live:** staging Keycloak `https://auth.staging.devmoto.us` (issuer
