@@ -1,5 +1,9 @@
 # Invoice-derived costs — proposed integration point (not built)
 
+> **Superseded (2026-12-16)** by the full proposal in [cost-intelligence/](cost-intelligence/README.md)
+> and [ADR-0020](adr/0020-cost-intelligence-in-product-portfolio.md). Kept for history; its ownership
+> decision (Product Portfolio) carries forward.
+
 Status: **proposal**, recorded with [ADR-0017](adr/0017-product-portfolio-service.md).
 Invoice upload, AI extraction, cost approval and manual inventory adjustments are outside
 the first Product Portfolio release.

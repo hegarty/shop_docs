@@ -79,7 +79,7 @@ Legend: **[built]** exists and is verified; **[planned]** decided in an ADR, not
 - **Responsibility:** authenticated catalog list/detail (standalone, multi-variant, kits), inventory history, read-only unit economics, and the two operator write workflows: reserve a SKU; create a supplier and attach inventory items.
 - **Start here:** its `docs/agent-brief.md`, `SESSION.md`, `docs/adr/`; platform ADR-0017 and ADR-0018.
 - **Upstream:** Shopify via its own read-only app `DevMoto-ProductPortfolio` (interim, until the ingestor's ADR-0016 catalog exists); the SKU guideline in `shop_docs`; [planned] an authoritative kit BOM feed from Handled (none today → composition shown as unavailable).
-- **Downstream:** operators (UI). [inferred] future invoice-cost workflow ([invoice-cost-integration.md](invoice-cost-integration.md)) and analytics P&L.
+- **Downstream:** operators (UI). [proposed, ADR-0020] cost intelligence ([cost-intelligence/](cost-intelligence/README.md)): invoice documents in S3, extraction via Claude on Bedrock, approved cost records, supplier relationships, agreements; a read-only `v_approved_unit_costs` view for `shop_analytics` P&L.
 - **Authoritative data:** SKU reservations, suppliers and supplier ↔ inventory item links, and (interim) inventory observations. Everything else it shows is a projection of Shopify.
 - **Writes:** only schema `product_portfolio` in RDS. Operator writes: `sku_reservations`, `suppliers`, `supplier_inventory_items`, `audit_events`. Sync writes: the catalog projection, observations, kit composition, reconciliation. **Never Shopify** (enforced by code, scope check and tests).
 - **Verification:** `make verify` (isolated Postgres + pinned Chromium; full suite). Container release check: `scripts/container-smoke.sh`.
