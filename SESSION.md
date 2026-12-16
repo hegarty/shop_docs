@@ -77,10 +77,19 @@ default, since this account isn't on GitHub Enterprise). See
   release (`internal/skuguide`).
 - **GS1 / UPC:** the 3PL asked for GS1 UPCs. `MXW-` and `DM-` are DevMoto's own brands,
   so DevMoto assigns GTINs for house, `MXW-` and `DM-` variants (about 417 variants);
-  `sku-` Collective items keep their brand owners' barcodes. Still to decide: the
-  prefix capacity and whether the 3PL also needs case-level GTIN-14s. Then: an ADR on GS1
-  identifiers and a portfolio "assign GTIN" workflow, which needs its own ADR because
-  it would be a third write workflow.
+  `sku-` Collective items keep their brand owners' barcodes. The 3PL needs **unit-level
+  UPCs only** (no case GTIN-14s).
+  - The owner is now looking into GS1 US: prefix size (1,000 recommended) and price.
+  - After that: an ADR on GS1 identifiers, and a portfolio "assign GTIN" workflow.
+    That workflow needs its own ADR because it would be a third write workflow.
+  - Alternatives discussed if the UPCs are only for warehouse scanning: Code 128 of
+    the SKU, or restricted-circulation UPCs (prefix 2 or 4).
+- **Published:** GitHub Pages is on (main `/docs`, `.nojekyll`). The guideline is at
+  <https://hegarty.github.io/shop_docs/sku-guideline/current.html>.
+- **Merged:** shop_docs #25 and shop_product_portfolio #24 (v1.3). The image was
+  promoted in `eks-prod-gitops` #15 and rolls out on the next `up`.
+- **`up` on 2026-12-15 failed** because of the WAF IP set description; see ADR-0019
+  "Rollout status".
 
 ## Update 2026-12-14/15 — DevMoto production sign-in live; edge source allow-list
 
