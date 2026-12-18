@@ -6,6 +6,14 @@ proposal is in [`docs/cost-intelligence/`](../cost-intelligence/README.md). It s
 the sketch in [invoice-cost-integration.md](../invoice-cost-integration.md), keeping its
 ownership decision.
 
+## Owner decisions (2026-12-17)
+- Cost visibility moves to a new `finance_viewer` role (B5).
+- Source documents are retained for at least 2 years (B10).
+- Extraction uses Claude on Amazon Bedrock (B14).
+- Documents arrive by browser upload only (B16).
+
+The remaining decisions (B1–B4, B6–B9, B11–B13, B15) block later milestones.
+
 ## Context
 DevMoto wants invoice-driven unit costs, supplier relationships and, over time, landed
 cost, commercial agreements (MXW), expense attribution and profitability analysis. The
@@ -56,7 +64,8 @@ The brief asks for an architectural justification before any new repository.
 5. **Original documents in a dedicated S3 bucket:**
    - content-addressed by SHA-256;
    - encrypted, with versioning on and public access blocked;
-   - Object Lock retention set by the owner;
+   - Object Lock retention of at least 2 years (governance mode; owner decision
+     2026-12-17), with no automatic deletion afterwards unless decided separately;
    - retained across `eks-lifecycle down`.
 6. **Append-only financial history.**
    - Cost records, allocations and agreement versions are never updated in place.

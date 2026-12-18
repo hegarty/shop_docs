@@ -29,7 +29,7 @@ supplier relationships in the catalog.
   - S3 bucket, IAM and Bedrock model access (Infrastructure Agent; owner applies);
   - retain entry (Lifecycle);
   - roles and groups (`shop_keycloak`);
-  - B5, B10, B14.
+  - B5, B10, B14, B16 (decided 2026-12-17).
 - **Tasks:**
   1. Product Portfolio ADR 0009 (write surface: `POST /documents`, retry, draft edits)
      and `AllowedOperatorWrites`.
@@ -54,7 +54,7 @@ supplier relationships in the catalog.
   - `make verify` passes.
 - **Risks:** model output drift (pinned model ID, schema validation, fixtures); Bedrock
   quota and enablement.
-- **Decisions:** B5, B10, B14, B16.
+- **Decisions:** B5, B10, B14, B16 (decided 2026-12-17).
 
 ## M3 — Supplier and cost intelligence
 - **Objective:** approve invoices into cost records and supplier relationships, and

@@ -102,7 +102,8 @@ Keep it modest:
 ## 3. Business clarifications required
 
 Decisions the owner needs to make. Each is tagged with the milestone it blocks, and the
-proposed default is in brackets.
+proposed default is in brackets. The M2 decisions (B5, B10, B14, B16) were made on
+2026-12-17.
 
 | # | Question | Blocks | Proposed default |
 |---|---|---|---|
@@ -110,18 +111,18 @@ proposed default is in brackets.
 | B2 | Can a **proforma** produce an approved cost, or only a provisional one until the commercial invoice or full payment? | M3 | [Provisional; approvable when marked "final" by the approver] |
 | B3 | What should the catalog's **Unit Cost** field show (see [financial-methodology.md](financial-methodology.md) §4)? | M3 | [Latest approved landed cost if final, else latest approved purchase cost, labelled] |
 | B4 | Should **Shopify's existing `unitCost`** (167 of 584 variants) still be shown as a fallback, labelled "Shopify-entered, unverified"? | M3 | [Yes, below any approved invoice cost] |
-| B5 | Who may **view** costs and margins? | M2 | [New `finance_viewer` role; `viewer` loses cost visibility] |
+| B5 | Who may **view** costs and margins? | M2 | **Decided 2026-12-17:** new `finance_viewer` role; `viewer` loses cost visibility |
 | B6 | **Separation of duties:** may the person who uploads or reviews an invoice also approve it? | M3 | [Allowed while there is one operator; recorded; can be enforced per tenant later] |
 | B7 | **Default freight allocation** basis when weights are unknown: line value or quantity? | M4 | [Line value; per-expense override] |
 | B8 | How are invoice-level **discounts and rounding adjustments** treated? | M4 | [Allocated by line value, like a negative charge] |
 | B9 | How are **non-USD invoices** converted (rate source, which date)? | M3 | [Manual rate + source + date required before approval; no automatic feed yet] |
-| B10 | **Retention** for financial source documents | M2 | [7 years, S3 Object Lock governance mode] |
+| B10 | **Retention** for financial source documents | M2 | **Decided 2026-12-17:** 2 years minimum (S3 Object Lock, governance mode); no automatic deletion afterwards unless decided separately |
 | B11 | **Kit BOM source:** wait for Handled, or let operators maintain BOMs here (another write workflow)? | M4 | [Operator-maintained, versioned BOM until a Handled feed exists] |
 | B12 | **Pack/unit conversions:** confirm how DevMoto sells "one side" items, sets and hardware packs | M3 | [Set per supplier mapping at first approval, reused afterwards] |
 | B13 | **MXW** commercial terms ([commercial-agreements.md](commercial-agreements.md) §3), and whether MXW sales run through **Shopify Collective** | M5 | [Unknown → "Commercial terms pending — profitability unavailable"] |
-| B14 | Is a **Bedrock** model-access enablement (Claude) in the platform account acceptable, rather than an Anthropic API key? | M2 | [Bedrock] |
+| B14 | Is a **Bedrock** model-access enablement (Claude) in the platform account acceptable, rather than an Anthropic API key? | M2 | **Decided 2026-12-17:** Bedrock |
 | B15 | **Backfill** price history from `shop_backup` snapshots (needs an ADR-0015 exception), or start history at go-live? | M4 | [Start at go-live] |
-| B16 | Should document upload accept **email forwarding** later, or only browser upload? | M2 | [Browser only] |
+| B16 | Should document upload accept **email forwarding** later, or only browser upload? | M2 | **Decided 2026-12-17:** browser upload only |
 
 ## 4. Risks, dependencies and unresolved decisions
 
