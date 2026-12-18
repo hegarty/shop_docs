@@ -1,6 +1,6 @@
 # Product cost intelligence — proposal for review
 
-**Status:** proposal (2026-12-16), for the owner's review **before any code**. Decision
+**Status:** accepted 2026-12-17 (proposed 2026-12-16); build-out starts with M2. Decision
 record: [ADR-0020](../adr/0020-cost-intelligence-in-product-portfolio.md). Supersedes the
 earlier sketch in [invoice-cost-integration.md](../invoice-cost-integration.md).
 

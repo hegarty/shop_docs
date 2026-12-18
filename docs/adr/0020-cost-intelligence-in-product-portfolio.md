@@ -1,7 +1,7 @@
 # ADR-0020: Product cost intelligence lives in Product Portfolio
 
 ## Status
-**Proposed (2026-12-16)** for the owner's review; no code yet. Extends ADR-0017. The
+**Accepted (2026-12-17)** by the owner. Proposed 2026-12-16. Extends ADR-0017. The
 proposal is in [`docs/cost-intelligence/`](../cost-intelligence/README.md). It supersedes
 the sketch in [invoice-cost-integration.md](../invoice-cost-integration.md), keeping its
 ownership decision.
