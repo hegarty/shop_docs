@@ -1,6 +1,6 @@
 # Cost intelligence — architecture
 
-Part of the [cost intelligence proposal](README.md). Status: proposal.
+Part of the [cost intelligence proposal](README.md). Status: accepted 2026-12-17 (ADR-0020).
 
 ## 1. Components
 

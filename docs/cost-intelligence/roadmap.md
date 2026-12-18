@@ -1,6 +1,6 @@
 # Cost intelligence — roadmap and testing
 
-Part of the [cost intelligence proposal](README.md). Status: proposal. Each milestone
+Part of the [cost intelligence proposal](README.md). Status: accepted 2026-12-17 (ADR-0020). Each milestone
 ships independently: its own Product Portfolio ADR amendment, route-surface test changes,
 acceptance-matrix rows, `make verify`, and an owner-merged promotion. Infrastructure is
 prepared as PRs and applied by the owner.

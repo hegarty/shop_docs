@@ -1,6 +1,6 @@
 # Cost intelligence — data model
 
-Part of the [cost intelligence proposal](README.md). Status: proposal. All tables live in
+Part of the [cost intelligence proposal](README.md). Status: accepted 2026-12-17 (ADR-0020). All tables live in
 schema `product_portfolio`. Every table has `tenant_id` (ADR-0007). Existing tables are
 unchanged unless noted.
 

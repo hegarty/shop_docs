@@ -1,6 +1,6 @@
 # Cost intelligence — financial methodology
 
-Part of the [cost intelligence proposal](README.md). Status: proposal. Every method has a
+Part of the [cost intelligence proposal](README.md). Status: accepted 2026-12-17 (ADR-0020). Every method has a
 `method_version` stored with its results. A change of method is a new version, and old
 results keep the version they were computed with.
 

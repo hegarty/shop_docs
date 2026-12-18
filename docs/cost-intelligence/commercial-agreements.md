@@ -1,6 +1,6 @@
 # Cost intelligence — commercial agreements and MXW
 
-Part of the [cost intelligence proposal](README.md). Status: proposal. **No MXW terms are
+Part of the [cost intelligence proposal](README.md). Status: accepted 2026-12-17 (ADR-0020). **No MXW terms are
 assumed.** The models below are candidates, not confirmed arrangements.
 
 ## 1. Design

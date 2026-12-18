@@ -1,6 +1,6 @@
 # Cost intelligence — invoice extraction
 
-Part of the [cost intelligence proposal](README.md). Status: proposal.
+Part of the [cost intelligence proposal](README.md). Status: accepted 2026-12-17 (ADR-0020).
 
 ## 1. Principles
 - **The LLM reads; code decides.** The model turns a document into a schema-valid draft.
