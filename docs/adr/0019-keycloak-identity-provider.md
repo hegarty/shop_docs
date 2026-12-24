@@ -410,3 +410,7 @@ removing one input; nothing needs redesigning.
   owner's address (200) and from another address (403), and that app sign-in through
   the NAT still works.
 - **Deferred by the owner:** staging's physical-device check.
+- **2026-12-15:** the first `up` with the allow-list failed. WAFv2 rejected the IP set
+  description because it contained parentheses. Fixed in `edge/public_alb/v1.1.1`
+  (terraform #36, eks-prod #45). The allow-list design is unchanged, and the checks
+  above are still pending.
