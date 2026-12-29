@@ -29,13 +29,14 @@ are retained across `down`. Module versioning rules still apply — tag a module
 
 ## 4. Populate secrets out-of-band
 
-The `secrets/*` units create empty Secrets Manager shells. As of 2026-11-29 both of these
-are still empty:
+The `secrets/*` units create empty Secrets Manager shells, filled by the owner, never
+through Claude. `shop_ingestor` reads its own Shopify app's client credentials (ADR-0021;
+populated 2026-12-28); it exchanges them for short-lived tokens itself:
 
 ```bash
 aws secretsmanager put-secret-value \
-  --secret-id commerce-intel/shopify/devmoto \
-  --secret-string '{"admin_api_token":"...","webhook_signing_secret":"..."}'
+  --secret-id commerce-intel/shopify/devmoto/ingestor \
+  --secret-string '{"client_id":"...","client_secret":"..."}'
 
 aws secretsmanager put-secret-value \
   --secret-id commerce-intel/sms-provider \

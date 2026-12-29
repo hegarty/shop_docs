@@ -45,11 +45,11 @@ Legend: **[built]** exists and is verified; **[planned]** decided in an ADR, not
 - **Upstream:** none. **Downstream:** every Go service imports it.
 - **Writes:** library code. A breaking change needs a coordinated bump in each consumer.
 - **Verification:** `make test` / `make lint`.
-- **Known issue:** `db.Migrate`'s unqualified `schema_migrations` lets services in one schema skip each other's migrations ([ADR-0017](adr/0017-product-portfolio-service.md) "Finding").
+- **Migrations:** services sharing a schema use `db.MigrateTable` with their own bookkeeping table ([ADR-0021](adr/0021-ingestor-order-lines-attribution-and-own-app.md); fixes ADR-0017's "Finding").
 
 ### Ingestion Agent — `shop_ingestor`
-- **Responsibility:** Shopify webhooks via EventBridge→SQS (ADR-0014), raw archive, normalization, reconciliation. Orders [built]; catalog, inventory and customers [planned, ADR-0016].
-- **Start here:** `README.md`; ADR-0012, 0014, 0016.
+- **Responsibility:** Shopify webhooks via EventBridge→SQS (ADR-0014), raw archive, normalization, reconciliation. Orders with per-line variant/SKU/net sales and last-visit attribution [built, ADR-0021]; catalog, inventory and customers [planned, ADR-0016]. Signs in as its own read-only Shopify app (client credentials).
+- **Start here:** `README.md`; ADR-0012, 0014, 0016, 0021.
 - **Upstream:** Shopify (webhooks + read-only GraphQL), SQS. **Downstream:** RDS core tables, Redpanda `commerce.*` events → `shop_analytics`; [planned] `catalog.*`, `inventory.changed` → `shop_product_portfolio`.
 - **Authoritative data:** orders and (planned) live catalog/inventory/customer state in RDS `public`.
 - **Writes:** its own tables in `public` (`tenants`, `shopify_stores`, `orders`, …), S3 raw archive, Redpanda. Never Shopify.

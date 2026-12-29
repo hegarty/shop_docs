@@ -9,6 +9,11 @@ Actual migration files live in each owning service's `migrations/` directory (se
 [terraform-versioning.md](terraform-versioning.md)'s sibling convention — this repo
 documents the schema, it doesn't own the `.sql` files).
 
+Each service records applied migrations in its own table through
+`shop_platform/db.MigrateTable` ([ADR-0021](adr/0021-ingestor-order-lines-attribution-and-own-app.md)):
+`shop_ingestor_schema_migrations` and `shop_analytics_schema_migrations` in `public`, and
+`product_portfolio.schema_migrations`.
+
 ## Core commerce schema (owned by `shop_ingestor`)
 
 ```sql
@@ -71,11 +76,30 @@ CREATE TABLE orders (
     reconciled_at           TIMESTAMPTZ,     -- last time reconciliation confirmed this row against Shopify
     raw_metadata            JSONB NOT NULL,  -- enough of the source payload to investigate classification errors
 
+    -- Last visit before purchase (Shopify customerJourneySummary.lastVisit), ADR-0021.
+    -- Only the referrer host and landing path are kept, never query strings.
+    journey_ready            BOOLEAN NOT NULL DEFAULT false,  -- Shopify finished attributing sessions
+    last_visit_source        TEXT,
+    last_visit_source_type   TEXT,          -- Shopify MarketingTactic
+    last_visit_at            TIMESTAMPTZ,
+    last_visit_referrer_host TEXT,
+    last_visit_landing_path  TEXT,
+    utm_source               TEXT,
+    utm_medium               TEXT,
+    utm_campaign             TEXT,
+    utm_content              TEXT,
+    utm_term                 TEXT,
+    attribution_channel      TEXT NOT NULL DEFAULT 'unknown' CHECK (attribution_channel IN
+        ('paid_search', 'paid_social', 'paid_other', 'organic_search', 'organic_social',
+         'email', 'referral', 'direct', 'unknown')),
+    attribution_version      INT NOT NULL DEFAULT 1,  -- bumped when the rules change
+
     UNIQUE (tenant_id, shopify_order_id)
 );
 
 CREATE INDEX idx_orders_tenant_created ON orders (tenant_id, created_at);
 CREATE INDEX idx_orders_tenant_channel ON orders (tenant_id, channel, created_at);
+CREATE INDEX idx_orders_tenant_attribution ON orders (tenant_id, attribution_channel, created_at);
 
 CREATE TABLE order_line_items (
     id             BIGSERIAL PRIMARY KEY,
@@ -83,11 +107,24 @@ CREATE TABLE order_line_items (
     tenant_id      TEXT NOT NULL REFERENCES tenants(id),
     shopify_line_item_id TEXT NOT NULL,
     title          TEXT NOT NULL,
-    quantity       INT NOT NULL,
-    price          NUMERIC(12,2) NOT NULL,
+    quantity       INT NOT NULL,            -- ordered, including refunded and removed units
+    price          NUMERIC(12,2) NOT NULL,  -- unit price before discounts
+
+    -- ADR-0021: what was sold and what it earned. Every order upsert replaces its lines.
+    variant_id       TEXT,                  -- Shopify GID; NULL when the variant was deleted
+    product_id       TEXT,
+    sku              TEXT,                  -- as sold
+    variant_title    TEXT,
+    current_quantity INT NOT NULL DEFAULT 0,           -- excluding refunded and removed units
+    original_total   NUMERIC(12,2) NOT NULL DEFAULT 0, -- before discounts, all units ordered
+    discounts        NUMERIC(12,2) NOT NULL DEFAULT 0, -- every allocation, order-level included
+    net_sales        NUMERIC(12,2) NOT NULL DEFAULT 0, -- after all discounts, refunds excluded, before tax
 
     UNIQUE (order_id, shopify_line_item_id)
 );
+
+CREATE INDEX idx_order_line_items_variant ON order_line_items (tenant_id, variant_id);
+CREATE INDEX idx_order_line_items_sku ON order_line_items (tenant_id, sku);
 ```
 
 Query shape this schema is built for (the actual `sales.channel.breakdown` query):
@@ -166,7 +203,7 @@ CREATE TABLE notification_channels (
 ## Product Portfolio schema (owned by `shop_product_portfolio`)
 
 Everything lives in Postgres schema **`product_portfolio`**, including that service's own
-`schema_migrations` (see ADR-0017's finding on the shared table in `public`). Migration
+`schema_migrations` (ADR-0017; the shared-table finding is resolved by ADR-0021). Migration
 files are the source of truth: `shop_product_portfolio/migrations/`. Every table carries
 `tenant_id`; there is no FK to `public.tenants` (owned by the undeployed ingestor).
 
