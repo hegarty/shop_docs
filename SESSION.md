@@ -8,7 +8,7 @@ platform's own architecture and operating status, not anything a future paying c
 shouldn't see (there is currently no customer data in scope, so this is a low-stakes rule
 today, but keep it in mind as tenants are onboarded).
 
-**Last synced: 2026-12-28** (ingestor order lines, attribution and own Shopify app; see the 2026-12-28 update). **Previously 2026-11-29**, against live AWS (account 868150784168), GitHub, and
+**Last synced: 2026-12-29** (shop_ingestor deployed and backfilled; Product Portfolio item sales; see the 2026-12-29 update). **Before that 2026-12-28** (ingestor order lines, attribution and own Shopify app). **Previously 2026-11-29**, against live AWS (account 868150784168), GitHub, and
 `eks-prod`/`eks-lifecycle`'s own `SESSION.md` files. Before this sync the file was last
 updated 2026-09-20 and had fallen two months behind the infrastructure work. The cluster
 repos keep their own detailed status; this file records only what this platform depends on.
@@ -67,6 +67,33 @@ CodeQL) is applied via
 `shop_*` repo — it sets `enforcement: active` instead of that tool's own `evaluate`
 default, since this account isn't on GitHub Enterprise). See
 [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md).
+
+## Update 2026-12-29 — shop_ingestor deployed and backfilled; item sales (ADR-0021)
+
+- **shop_ingestor is deployed** (the reconciler only):
+  - CronJob `shop-ingestor-reconcile` in `commerce-intel`, every 30 minutes, with the
+    migrations in its init container (eks-prod-gitops#41);
+  - image `v20261229-34b2771d8e5f` from the new `release` job;
+  - push role and promoted-image ECR rule from eks-prod#53 (applied); eks-lifecycle#32
+    retains the role.
+- **Fixes needed first** (shop_ingestor#45):
+  - DB credentials from Secrets Manager;
+  - tenant registration (`orders` references `tenants`, and nothing created the row);
+  - Shopify throttling waited out;
+  - the reconciler no longer requires Redpanda;
+  - backfill until one clean full run (`shopify_stores.backfilled_at`).
+- **Backfill:** 3,778 orders, 0 failed.
+- **Shopify app DevMoto-Ingestor:**
+  - scopes `read_orders` and `read_products`;
+  - Level 1 protected customer data; Read all orders.
+
+  Setup lessons are in the ADR-0021 amendment: install the app, request Level 1, add
+  `read_products`, and approve updated scopes in the store. shop_ingestor#46 makes
+  `read_products` required and logs the granted scopes.
+- **Product Portfolio** reads the ingestor's tables read-only for its item Sales section
+  (shop_product_portfolio#54, its ADR 0011 step 4).
+- **Not yet:** the webhook receiver and webhooks (EventBridge → SQS, ADR-0014),
+  shop_analytics, shop_notifier.
 
 ## Update 2026-12-28 — ingestor ready for per-item sales (ADR-0021)
 
@@ -263,8 +290,7 @@ How it got there, and what each step taught (details in each repo's SESSION):
 
 1. ~~**Shopify secret not populated.**~~ Closed 2026-12-28: the ingestor uses its own
    app's client credentials in `commerce-intel/shopify/devmoto/ingestor`, populated by the
-   owner (ADR-0021). Still needed in Shopify: `read_orders` and protected customer data
-   access on that app (`read_all_orders` for more than 60 days).
+   owner (ADR-0021). The app's Shopify grants were completed 2026-12-29.
 
 2. **No app deployment path yet.** The decision is Flux; still to do are the Flux unit in
    `eks-prod`, where app manifests live, and CI pushing images to ECR.
@@ -285,8 +311,8 @@ How it got there, and what each step taught (details in each repo's SESSION):
 7. ~~**Shared `schema_migrations` collision.**~~ Closed 2026-12-28: each service has its
    own migrations table (`db.MigrateTable`, ADR-0021).
 
-8. **Image push path exists only for Product Portfolio** (2026-12-08). `shop_ingestor`,
-   `shop_analytics` and `shop_notifier` each still need a push role
+8. **Image push path exists only for Product Portfolio and shop_ingestor** (2026-12-08,
+   2026-12-29). `shop_analytics` and `shop_notifier` each still need a push role
    (`workloads/commerce-intel/github_push/<app>`, `github_oidc/role` ≥ v1.1.0, with the
    repo's immutable subject) and a CI `release` job on an arm64 runner — copy
    shop_product_portfolio's. Their Dockerfiles must use a numeric `USER`.
@@ -309,10 +335,11 @@ See [`roadmap/milestones.md`](roadmap/milestones.md) for the full checklist. Mil
 is done apart from the two secrets; Milestone 3 is the current focus. Immediate next
 steps:
 
-1. ~~**User:** populate the Shopify secret~~ (done 2026-12-28, ADR-0021). **User:** grant
-   the ingestor's Shopify app `read_orders` and protected customer data access.
+1. ~~**User:** populate the Shopify secret and grant the ingestor's app~~ (done
+   2026-12-28/29, ADR-0021).
 2. Install Flux as an `eks-prod` platform add-on and decide where app manifests live.
-3. `shop_ingestor` first — it sits at the start of the pipeline, owns the DB migrations,
+3. `shop_ingestor` first (**reconciler deployed and backfilled 2026-12-29**; the
+   webhook path remains) — it sits at the start of the pipeline, owns the DB migrations,
    and is the only service that talks to Shopify. Work: image to ECR, manifests
    (ServiceAccount for Pod Identity, probes, requests/limits), `CiliumNetworkPolicy`,
    and the EventBridge → SQS webhook path (ADR-0014) replacing the HTTP receiver. Then run reconciliation to backfill real orders

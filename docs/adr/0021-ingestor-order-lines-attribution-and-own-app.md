@@ -1,8 +1,8 @@
 # ADR-0021: Ingestor order lines, last-visit attribution, own Shopify app and per-service migration tables
 
 ## Status
-**Accepted (2026-12-28)** by the owner. Built and merged; `shop_ingestor` is not deployed
-yet. Extends ADR-0012 and ADR-0016. Resolves ADR-0017's "Finding: shared
+**Accepted (2026-12-28)** by the owner. Built, merged and **deployed 2026-12-29** (the
+reconciler; the webhook receiver is not deployed yet). Extends ADR-0012 and ADR-0016. Resolves ADR-0017's "Finding: shared
 `schema_migrations` collision". Requested by `shop_product_portfolio` ADR 0011 (item
 pages: sales, total to date and attribution per SKU family; owner decisions J2 and J3).
 
@@ -12,6 +12,10 @@ pages: sales, total to date and attribution per SKU family; owner decisions J2 a
 | Per-service migrations table | shop_platform#37, shop_ingestor#43, shop_analytics#29 | `310cc60`, `b21745f`, `a257d55` |
 | Own Shopify app (client credentials) | shop_ingestor#44 | `8168cc1` |
 | Secret unit and role grant | eks-prod#52 | applied 2026-12-28 |
+| Deploy readiness: DB secret, tenant registration, throttling, backfill, release job | shop_ingestor#45 | `34b2771` |
+| Push role, promoted-image ECR rule | eks-prod#53 (eks-lifecycle#32 retains the role) | applied 2026-12-29 |
+| Reconciler CronJob | eks-prod-gitops#41 | `1f372bf` |
+| Require `read_products`, log granted scopes | shop_ingestor#46 | open |
 
 ## Context
 The owner wants a P&L view per item: units sold over time and to date, what they sold
@@ -82,7 +86,8 @@ Neither service had been deployed, so no existing bookkeeping needed moving.
 - **Token:** client credentials grant (`POST https://<shop>/admin/oauth/access_token`).
   The token is cached, renewed 10 minutes before `expires_in`, and replaced once after a
   401.
-- **Scopes are checked on every exchange:** `read_orders` is required and any `write_`
+- **Scopes are checked on every exchange:** `read_orders` and `read_products` (the
+  variant and product IDs on lines; amendment below) are required and any `write_`
   scope is refused, so the read-only rule (never write to Shopify) is enforced against
   the app's real grant.
 - **Fail fast:** both the ingestor and the reconciler exchange a token at start-up and
@@ -105,15 +110,56 @@ Neither service had been deployed, so no existing bookkeeping needed moving.
   roles.
 
 ## Consequences
-- **Owner, in Shopify:** the ingestor app needs `read_orders` and protected customer data
-  access (journey data and customer fields). Without `read_all_orders`, history is
-  limited to the last 60 days.
+- **Owner, in Shopify:** the ingestor app needs `read_orders`, `read_products`, Level 1
+  protected customer data access (orders and journey data; no Level 2 fields) and
+  `read_all_orders` (otherwise history is limited to the last 60 days).
 - Shopify's journey data is partial (no session cookie means no visit), so `unknown` will
   be a real share of orders and is reported as such.
 - `shop_product_portfolio` reads `orders` and `order_line_items` read-only once the
   ingestor is deployed. That needs a DB grant and its own ADR 0011 amendment.
-- Still to deploy the ingestor: ECR push role and CI `release` job, eks-prod-gitops
-  manifests (migrate Job, reconciler CronJob, ServiceAccount `shop-ingestor`), then
-  reconciliation as a backfill **before** any webhook is registered.
+- Deployment: done 2026-12-29 for the reconciler (amendment below). The webhook
+  receiver comes after, with webhooks registered then.
 - The old `commerce-intel/shopify/devmoto` secret unit is no longer read by anything; it
   can be removed once the ingestor is verified.
+
+## Amendment 2026-12-29: deployed
+**Deployment.**
+- The reconciler runs as CronJob `shop-ingestor-reconcile` in `commerce-intel`, every 30
+  minutes (eks-prod-gitops#41). Its init container runs the migrations.
+- It reads the RDS credentials (`commerce-intel/db-credentials`, `DATABASE_SECRET_ID`)
+  and the app's credentials through Pod Identity. No Secret is in Git.
+- Egress is limited by a CiliumNetworkPolicy to DNS, Postgres, the Pod Identity agent,
+  Secrets Manager and the shop's domain.
+- Releases come from shop_ingestor's `release` job (arm64, OIDC role
+  `github-shop-ingestor-ecr-push`, eks-prod#53). First image `v20261229-34b2771d8e5f`.
+
+**Gaps found and fixed before it could run** (shop_ingestor#45):
+- No password could come from Secrets Manager.
+- Nothing created the tenant row that `orders` references. `RegisterTenant` now records
+  the tenant and its shop domain if absent, and never changes existing rows.
+- The reconciler required Redpanda without using it.
+- One Shopify throttle failed the whole run. `THROTTLED` and 429 are now waited out.
+
+**Backfill.**
+- Migration 0008 adds `shopify_stores.backfilled_at`. Until it is set, each run fetches
+  the whole history, and it is set only after a run with no failed order. No one-off Job
+  is needed: under Flux `wait: true` a long Job would have held the Kustomization past
+  its timeout and failed `eks-lifecycle up`.
+- First run (2026-12-29): **3,778 orders, 0 failed**, 4m38s.
+
+**Shopify setup, as it actually went.** Each failure stopped at start-up or on the first
+query:
+1. The app must be installed on the store.
+2. Level 1 protected customer data must be requested. Without it Shopify answers "not
+   approved to access the Order object".
+3. The line query needs **`read_products`** for variant and product IDs. It is now a
+   required scope (shop_ingestor#46).
+4. After releasing an app version with new scopes, the store must approve them
+   ("Update data access"). Until then tokens carry the old scopes.
+
+Level 2 fields (names, emails, phones, addresses) are not requested. Bringing customer
+data in later is its own ADR: `read_customers`, Level 2 fields, where personal data
+lives, retention, and Shopify's mandatory privacy webhooks.
+
+**Consumers.** shop_product_portfolio reads `orders` and `order_line_items` read-only
+for its item pages (its ADR 0011 step 4).
