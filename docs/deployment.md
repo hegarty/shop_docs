@@ -31,7 +31,9 @@ are retained across `down`. Module versioning rules still apply — tag a module
 
 The `secrets/*` units create empty Secrets Manager shells, filled by the owner, never
 through Claude. `shop_ingestor` reads its own Shopify app's client credentials (ADR-0021;
-populated 2026-12-28); it exchanges them for short-lived tokens itself:
+populated 2026-12-28); it exchanges them for short-lived tokens itself. The app needs
+`read_orders` and `read_products`, Level 1 protected customer data and Read all orders,
+and must be installed on the store with its current scopes approved:
 
 ```bash
 aws secretsmanager put-secret-value \
@@ -77,6 +79,9 @@ in SQS (up to 14 days) until it starts consuming.
 
 ```bash
 kubectl get pods -A
-kubectl logs -n commerce-intel deploy/shop-ingestor
+# shop_ingestor's reconciler (CronJob; the webhook receiver is not deployed yet):
+kubectl -n commerce-intel get cronjob shop-ingestor-reconcile
+kubectl -n commerce-intel create job --from=cronjob/shop-ingestor-reconcile reconcile-now
+kubectl -n commerce-intel logs -f job/reconcile-now -c reconcile
 # confirm Grafana dashboards show data after a test order
 ```
