@@ -76,5 +76,8 @@ detail read RDS.
 - Shopify must allow the custom app access to customer data, and its token needs
   `read_products`, `read_inventory`, `read_locations` and `read_customers`. Check the
   current requirements for protected customer data before subscribing.
+  Since 2026-12-28 the ingestor has its own Shopify app and gets short-lived tokens by
+  client credentials ([ADR-0021](0021-ingestor-order-lines-attribution-and-own-app.md));
+  these scopes are added to that app, and any `write_` scope is refused at start-up.
 - New alerts: inventory drift found by reconciliation above a threshold; SQS age (already
   in ADR-0014).

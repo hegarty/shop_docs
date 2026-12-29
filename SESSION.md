@@ -8,7 +8,7 @@ platform's own architecture and operating status, not anything a future paying c
 shouldn't see (there is currently no customer data in scope, so this is a low-stakes rule
 today, but keep it in mind as tenants are onboarded).
 
-**Last synced: 2026-11-29**, against live AWS (account 868150784168), GitHub, and
+**Last synced: 2026-12-28** (ingestor order lines, attribution and own Shopify app; see the 2026-12-28 update). **Previously 2026-11-29**, against live AWS (account 868150784168), GitHub, and
 `eks-prod`/`eks-lifecycle`'s own `SESSION.md` files. Before this sync the file was last
 updated 2026-09-20 and had fallen two months behind the infrastructure work. The cluster
 repos keep their own detailed status; this file records only what this platform depends on.
@@ -26,7 +26,7 @@ day one to grow into a multi-tenant commerce-intelligence product. Full architec
 | Repo | Contains | Status |
 |---|---|---|
 | [`hegarty/shop_platform`](https://github.com/hegarty/shop_platform) | Shared Go library | ✅ implemented, CI green |
-| [`hegarty/shop_ingestor`](https://github.com/hegarty/shop_ingestor) | Webhook receiver, normalization, reconciliation | ✅ implemented, CI green, **not deployed** |
+| [`hegarty/shop_ingestor`](https://github.com/hegarty/shop_ingestor) | Webhook receiver, normalization, reconciliation; order lines with variant/SKU/net sales and last-visit attribution (ADR-0021) | ✅ implemented, CI green, **not deployed** (secret and role ready 2026-12-28) |
 | [`hegarty/shop_analytics`](https://github.com/hegarty/shop_analytics) | Scheduler + analytics worker framework | ✅ implemented, CI green, **not deployed** |
 | [`hegarty/shop_notifier`](https://github.com/hegarty/shop_notifier) | Notification delivery | ✅ implemented, CI green (log-only Sender), **not deployed** |
 | [`hegarty/shop_backup`](https://github.com/hegarty/shop_backup) | Daily product + inventory backups to S3 (re-importable CSVs), Lambda outside EKS — ADR-0015 | 🟡 scaffold, governed; export not built yet |
@@ -67,6 +67,27 @@ CodeQL) is applied via
 `shop_*` repo — it sets `enforcement: active` instead of that tool's own `evaluate`
 default, since this account isn't on GitHub Enterprise). See
 [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md).
+
+## Update 2026-12-28 — ingestor ready for per-item sales (ADR-0021)
+
+Requested by Product Portfolio's item pages (its ADR 0011: units sold, total to date and
+attribution per SKU family).
+- **Order lines and attribution** (shop_ingestor#42): every order line is stored with
+  variant, product, SKU, kept quantity, discounts and net sales. Each order carries its
+  last visit and a versioned channel (`paid_search` … `unknown`). The old line query
+  was over Shopify's cost limit and lines were never written; both fixed.
+- **Migrations collision fixed** (shop_platform#37, shop_ingestor#43, shop_analytics#29):
+  `db.MigrateTable` with a table per service, serialized by an advisory lock.
+- **Own Shopify app** (shop_ingestor#44): client credentials from
+  `commerce-intel/shopify/devmoto/ingestor` (populated by the owner); short-lived tokens;
+  `read_orders` required and any write scope refused at start-up.
+- **eks-prod#52 applied** 2026-12-28: the secret is imported into Terraform (shell only),
+  and the `eks-prod-shop-ingestor` role now reads it instead of
+  `commerce-intel/shopify/devmoto`. Both units plan clean.
+- **Owner, in Shopify:** the ingestor app needs `read_orders` and protected customer data
+  access; `read_all_orders` for more than 60 days of history.
+- Next: ingestor push role and CI `release` job, eks-prod-gitops manifests (migrate Job,
+  reconciler CronJob), backfill by reconciliation, then Product Portfolio's read grant.
 
 ## Update 2026-12-15 — SKU guideline v1.3; GS1 barcodes requested
 
@@ -240,10 +261,10 @@ How it got there, and what each step taught (details in each repo's SESSION):
 
 ## Known gaps (real, not hypothetical)
 
-1. **Shopify secret not populated.** `commerce-intel/shopify/devmoto` has no value. It
-   needs `admin_api_token` + `webhook_signing_secret`, put in by the user out-of-band
-   (see `docs/deployment.md` §4). This blocks `shop_ingestor`, including running
-   reconciliation as a backfill.
+1. ~~**Shopify secret not populated.**~~ Closed 2026-12-28: the ingestor uses its own
+   app's client credentials in `commerce-intel/shopify/devmoto/ingestor`, populated by the
+   owner (ADR-0021). Still needed in Shopify: `read_orders` and protected customer data
+   access on that app (`read_all_orders` for more than 60 days).
 
 2. **No app deployment path yet.** The decision is Flux; still to do are the Flux unit in
    `eks-prod`, where app manifests live, and CI pushing images to ECR.
@@ -261,9 +282,8 @@ How it got there, and what each step taught (details in each repo's SESSION):
 6. **Go directive inconsistency across the four Go repos** (still true): `shop_notifier`
    is `go 1.25.14`, the other three `go 1.25.0`. Harmless; converge on the next bump.
 
-7. **Shared `schema_migrations` collision.** `shop_ingestor` and `shop_analytics` both
-   record migrations in `public.schema_migrations` with overlapping versions 0001–0003;
-   the second to migrate skips them. Fix before either deploys (ADR-0017 "Finding").
+7. ~~**Shared `schema_migrations` collision.**~~ Closed 2026-12-28: each service has its
+   own migrations table (`db.MigrateTable`, ADR-0021).
 
 8. **Image push path exists only for Product Portfolio** (2026-12-08). `shop_ingestor`,
    `shop_analytics` and `shop_notifier` each still need a push role
@@ -289,8 +309,8 @@ See [`roadmap/milestones.md`](roadmap/milestones.md) for the full checklist. Mil
 is done apart from the two secrets; Milestone 3 is the current focus. Immediate next
 steps:
 
-1. **User:** populate `commerce-intel/shopify/devmoto` (out-of-band, never through
-   Claude).
+1. ~~**User:** populate the Shopify secret~~ (done 2026-12-28, ADR-0021). **User:** grant
+   the ingestor's Shopify app `read_orders` and protected customer data access.
 2. Install Flux as an `eks-prod` platform add-on and decide where app manifests live.
 3. `shop_ingestor` first — it sits at the start of the pipeline, owns the DB migrations,
    and is the only service that talks to Shopify. Work: image to ECR, manifests

@@ -85,6 +85,10 @@ affected yet. Product Portfolio avoids it with its own schema. Fix before either
 per-service schemas, or a service column in the bookkeeping table (owners:
 `shop_platform`, `shop_ingestor`, `shop_analytics`).
 
+**Resolved 2026-12-28 ([ADR-0021](0021-ingestor-order-lines-attribution-and-own-app.md)):**
+each service records migrations in its own table (`shop_ingestor_schema_migrations`,
+`shop_analytics_schema_migrations`) through `shop_platform/db.MigrateTable`.
+
 ## Consequences
 - A second reader of Shopify's catalog API (with `shop_backup`) until the handover;
   acceptable at ~210 products every 15 minutes.
