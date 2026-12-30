@@ -8,7 +8,7 @@ platform's own architecture and operating status, not anything a future paying c
 shouldn't see (there is currently no customer data in scope, so this is a low-stakes rule
 today, but keep it in mind as tenants are onboarded).
 
-**Last synced: 2026-12-30** (draft plan for the JSON API and app front end; CONTEXT.md entry point and refreshed agent map; invoice cost intelligence live; see the 2026-12-30 update). **Before that 2026-12-29** (shop_ingestor deployed and backfilled; Product Portfolio item sales). **Before that 2026-12-28** (ingestor order lines, attribution and own Shopify app). **Previously 2026-11-29**, against live AWS (account 868150784168), GitHub, and
+**Last synced: 2026-12-30** (API and app plan accepted, ADR-0022; CONTEXT.md entry point and refreshed agent map; invoice cost intelligence live; see the 2026-12-30 update). **Before that 2026-12-29** (shop_ingestor deployed and backfilled; Product Portfolio item sales). **Before that 2026-12-28** (ingestor order lines, attribution and own Shopify app). **Previously 2026-11-29**, against live AWS (account 868150784168), GitHub, and
 `eks-prod`/`eks-lifecycle`'s own `SESSION.md` files. Before this sync the file was last
 updated 2026-09-20 and had fallen two months behind the infrastructure work. The cluster
 repos keep their own detailed status; this file records only what this platform depends on.
@@ -67,6 +67,28 @@ CodeQL) is applied via
 `shop_*` repo — it sets `enforcement: active` instead of that tool's own `evaluate`
 default, since this account isn't on GitHub Enterprise). See
 [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md).
+
+## Update 2026-12-30 — API and app plan accepted; ADR-0022
+
+- **The owner merged shop_docs#35 and accepted every recommendation (D1–D12).** The plan's
+  status is now accepted.
+- **[ADR-0022](docs/adr/0022-service-apis-and-browser-apps.md) (accepted):**
+  - **APIs:** spec-first OpenAPI JSON under `/api/v<n>`, served with the standard HTTP
+    library and no web framework;
+  - **browser apps:** same-origin, with a server-side session, a CSRF header and no CORS;
+  - **machine clients:** client credentials, read-only unless an ADR grants a write;
+  - **between services:** events, then read-only views, then the owning service's REST
+    API. gRPC is used only if a later ADR adopts it.
+- **[ADR-0019](docs/adr/0019-keycloak-identity-provider.md) amendment:** the
+  `devmoto-api` client scope; one machine client for each named consumer, created only
+  when one exists; postdeploy checks.
+- **Agent map:** the API and App Front End agent is **planned**, in
+  `shop_product_portfolio`, split by path.
+- **Next, by the Product Portfolio Agent in its repository:**
+  - step 1: its ADR 0012;
+  - steps 2–4: moving the domain logic out of `internal/web`.
+
+  Nothing is built yet.
 
 ## Update 2026-12-30 — plan: JSON API and app front end (draft PR)
 
