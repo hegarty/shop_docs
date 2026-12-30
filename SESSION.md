@@ -8,7 +8,7 @@ platform's own architecture and operating status, not anything a future paying c
 shouldn't see (there is currently no customer data in scope, so this is a low-stakes rule
 today, but keep it in mind as tenants are onboarded).
 
-**Last synced: 2026-12-29** (shop_ingestor deployed and backfilled; Product Portfolio item sales; see the 2026-12-29 update). **Before that 2026-12-28** (ingestor order lines, attribution and own Shopify app). **Previously 2026-11-29**, against live AWS (account 868150784168), GitHub, and
+**Last synced: 2026-12-30** (CONTEXT.md entry point and refreshed agent map; invoice cost intelligence live; see the 2026-12-30 update). **Before that 2026-12-29** (shop_ingestor deployed and backfilled; Product Portfolio item sales). **Before that 2026-12-28** (ingestor order lines, attribution and own Shopify app). **Previously 2026-11-29**, against live AWS (account 868150784168), GitHub, and
 `eks-prod`/`eks-lifecycle`'s own `SESSION.md` files. Before this sync the file was last
 updated 2026-09-20 and had fallen two months behind the infrastructure work. The cluster
 repos keep their own detailed status; this file records only what this platform depends on.
@@ -26,12 +26,12 @@ day one to grow into a multi-tenant commerce-intelligence product. Full architec
 | Repo | Contains | Status |
 |---|---|---|
 | [`hegarty/shop_platform`](https://github.com/hegarty/shop_platform) | Shared Go library | ✅ implemented, CI green |
-| [`hegarty/shop_ingestor`](https://github.com/hegarty/shop_ingestor) | Webhook receiver, normalization, reconciliation; order lines with variant/SKU/net sales and last-visit attribution (ADR-0021) | ✅ implemented, CI green, **not deployed** (secret and role ready 2026-12-28) |
+| [`hegarty/shop_ingestor`](https://github.com/hegarty/shop_ingestor) | Webhook receiver, normalization, reconciliation; order lines with variant/SKU/net sales and last-visit attribution (ADR-0021) | 🟢 reconciler deployed 2026-12-29 (every 30 min, `v20261229-34b2771d8e5f`); webhook receiver not deployed |
 | [`hegarty/shop_analytics`](https://github.com/hegarty/shop_analytics) | Scheduler + analytics worker framework | ✅ implemented, CI green, **not deployed** |
 | [`hegarty/shop_notifier`](https://github.com/hegarty/shop_notifier) | Notification delivery | ✅ implemented, CI green (log-only Sender), **not deployed** |
 | [`hegarty/shop_backup`](https://github.com/hegarty/shop_backup) | Daily product + inventory backups to S3 (re-importable CSVs), Lambda outside EKS — ADR-0015 | 🟡 scaffold, governed; export not built yet |
-| [`hegarty/shop_product_portfolio`](https://github.com/hegarty/shop_product_portfolio) | Operator catalog view, SKU reservations, suppliers — ADR-0017 | 🟢 deployed 2026-12-08 (`v20261207-1056dcaf75fd`, single-operator); syncing every 15 min |
-| [`hegarty/shop_keycloak`](https://github.com/hegarty/shop_keycloak) | DevMoto identity: Keycloak realm config as code, images, post-deploy suite, runbooks — ADR-0019 | 🟢 staging live and verified 2026-12-13; prod rolling out |
+| [`hegarty/shop_product_portfolio`](https://github.com/hegarty/shop_product_portfolio) | Operator catalog view, items, SKU reservations, suppliers, invoices → approved costs, item sales and margin — ADR-0017, ADR-0020 | 🟢 production and staging `v20261229-70596ebb540d` (2026-12-29); syncing every 15 min |
+| [`hegarty/shop_keycloak`](https://github.com/hegarty/shop_keycloak) | DevMoto identity: Keycloak realm config as code, images, post-deploy suite, runbooks — ADR-0019 | 🟢 staging and production live; postdeploy suite run before each Product Portfolio promotion |
 | [`hegarty/shop_docs`](https://github.com/hegarty/shop_docs) | This repo — architecture, ADRs, runbook, roadmap | ✅ |
 | [`hegarty/terraform`](https://github.com/hegarty/terraform) | Reusable Terraform modules (shared, not `shop_`-prefixed) | ✅ every module `eks-prod` uses is tagged |
 | [`hegarty/eks-prod`](https://github.com/hegarty/eks-prod) | Terragrunt for the shared `eks-prod` cluster + commerce-intel's AWS resources | ✅ fully applied, live |
@@ -67,6 +67,25 @@ CodeQL) is applied via
 `shop_*` repo — it sets `enforcement: active` instead of that tool's own `evaluate`
 default, since this account isn't on GitHub Enterprise). See
 [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md).
+
+## Update 2026-12-30 — shared context entry point and agent map
+
+- **`CONTEXT.md`** is the starting point for every Claude session on the platform: what it
+  is, where the state is, the owner's rules for every agent, how work flows, how to start a
+  focused session. `CLAUDE.md` here imports it; service repositories import it with
+  `@../shop_docs/CONTEXT.md` (shop_product_portfolio first).
+- **`docs/agent-topology.md`** opens with an agent map (status, ownership, hand-offs) and
+  adds the Identity, Account Baseline and proposed API and App Front End agents. Statuses
+  corrected: the ingestor reconciler, Product Portfolio and Flux deployment are live;
+  shop_backup is not running yet (AWS resources in review).
+- **Product Portfolio since 2026-12-29** (details in its `SESSION.md` and ADRs 0009–0011):
+  invoice upload, extraction by Claude on Bedrock (Sonnet 5.6 default, Fable 5.2 on
+  request; Fable needed Bedrock data retention `aws_review`, set by the owner), re-extract
+  with a chosen model, review and approval into cost records, item unit cost and gross
+  margin. Owner invoice rules (B16–B20): only required fields block, date-numbered
+  invoices, every upload is an invoice, unambiguous lines matched automatically.
+- **Proposed next:** an API and an app-style front end. A planning session writes the
+  plan to `docs/plans/` as a draft PR.
 
 ## Update 2026-12-29 — shop_ingestor deployed and backfilled; item sales (ADR-0021)
 

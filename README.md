@@ -5,6 +5,10 @@ platform — a Shopify sales analytics and monitoring platform, launching with o
 (a real Shopify business) and built to grow into a multi-tenant commerce-intelligence
 product.
 
+**Starting a Claude session on any part of the platform?** Start from
+[`CONTEXT.md`](CONTEXT.md): the platform brief, the rules for every agent, and where
+everything else is. Roles and hand-offs: [`docs/agent-topology.md`](docs/agent-topology.md).
+
 **Picking this up cold?** Read [`SESSION.md`](SESSION.md) first — it tracks what's
 actually pushed vs. still local-only across this platform's repos, and the current known
 gaps. For the longer-arc plan (the original brief and how it breaks into milestones), see
@@ -21,6 +25,9 @@ gaps. For the longer-arc plan (the original brief and how it breaks into milesto
 | [`shop_backup`](https://github.com/hegarty/shop_backup) | Daily product + inventory backups to S3 (Lambda outside EKS) |
 | [`shop_product_portfolio`](https://github.com/hegarty/shop_product_portfolio) | Operator catalog view, SKU reservations, suppliers (ADR-0017) |
 | [`shop_keycloak`](https://github.com/hegarty/shop_keycloak) | DevMoto identity: Keycloak realm configuration as code, images, post-deploy verification suite, identity runbooks (ADR-0019) |
+| [`eks-prod-gitops`](https://github.com/hegarty/eks-prod-gitops) | Desired application state for the cluster, synced by Flux; promotions pin image tag and digest (ADR-0013) |
+| [`eks-lifecycle`](https://github.com/hegarty/eks-lifecycle) | Orchestrator that brings `eks-prod` up and down; retain list |
+| [`landingzone`](https://github.com/hegarty/landingzone) | Management-account baseline, including the Bedrock extraction invoker role |
 | [`eks-prod`](https://github.com/hegarty/eks-prod) | Terragrunt config for the shared EKS cluster this platform (and future unrelated projects) runs on |
 | [`terraform`](https://github.com/hegarty/terraform) | Reusable, tag-versioned Terraform modules. This platform's new modules are in open PR [#4](https://github.com/hegarty/terraform/pull/4), not yet merged. |
 

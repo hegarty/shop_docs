@@ -8,21 +8,57 @@ Each **agent** below is a maintenance role for one repository — not an autonom
 process. A fresh session picks a role, reads that repository's start-here files, and
 stays inside its permitted write surface. Anything outside it is handed off.
 
-Legend: **[built]** exists and is verified; **[planned]** decided in an ADR, not built;
+Every session starts from [`../CONTEXT.md`](../CONTEXT.md) (the platform brief and the
+rules for every agent), then picks its role here.
+
+Legend: **[built]** exists and is verified; **[live]** built and running in production;
+**[planned]** decided in an ADR, not built; **[proposed]** under discussion, no ADR yet;
 **[inferred]** follows from code/ADRs but is not stated as a decision anywhere.
+
+## Agent map (2026-12-30)
+
+| Agent | Repository | Status | Owns | Hands off to |
+|---|---|---|---|---|
+| Platform Documentation | `shop_docs` | live | platform ADRs, CONTEXT, this map, SKU guideline | owning agent for behaviour |
+| Shared Library | `shop_platform` | built | Go libraries every service imports | each consumer, for bumps |
+| Ingestion | `shop_ingestor` | live (reconciler only) | orders, order lines, attribution in RDS `public` | Product Portfolio, Analytics (readers) |
+| Product Portfolio | `shop_product_portfolio` | live | catalog projection, items, SKU reservations, suppliers, invoices, extraction, approved costs, item sales and margin; schema `product_portfolio` | Infrastructure, Deployment, Identity, Ingestion |
+| API and App Front End | to be decided | proposed | JSON API contract; app-style front end | Product Portfolio (domain rules), Identity, Deployment |
+| Analytics | `shop_analytics` | built, not deployed | scheduled analytics jobs | Notification |
+| Notification | `shop_notifier` | built, not deployed | delivering notifications | none |
+| Backup | `shop_backup` | built, AWS resources in review | daily catalog snapshots in S3 | Infrastructure |
+| Identity | `shop_keycloak` | live | Keycloak realms, clients, roles, postdeploy suite | Infrastructure, Deployment |
+| Infrastructure | `eks-prod` (+ `terraform`) | live | AWS resources for the cluster and services | Lifecycle |
+| Lifecycle | `eks-lifecycle` | live | bringing eks-prod up and down; retain list | none |
+| Deployment | `eks-prod-gitops` | live | desired app state (Flux), promotions | none |
+| Account Baseline | `landingzone` | live | management-account resources: the Bedrock extraction invoker role | none |
+| Governance | `github_policy-as-code` | live | branch protection, required checks | none |
+
+```
+                         ┌───────────── Owner (approves merges, applies, promotions) ─────────────┐
+                         ▼                                                                        ▼
+ Shopify (read-only) ──► Ingestion ──► RDS public (orders) ──► Product Portfolio ◄── Identity (Keycloak)
+          │                                                   ▲      │       ▲
+          └──────────────► Product Portfolio (catalog sync) ──┘      │       └── Account Baseline (Bedrock role)
+                                                                     ▼
+                                            [proposed] API and App Front End
+ Infrastructure ─► Lifecycle (apply, retain)      Deployment (Flux) ─► staging ─► production
+ Platform Documentation: CONTEXT, ADRs, this map ── read by every agent
+```
 
 ## Platform at a glance
 
 ```
                        Shopify (system of record: products, variants, SKUs, prices, costs, orders)
          webhooks ─┬──────────────────────────┬─────────────── GraphQL Admin API (read-only)
-   (EventBridge→SQS)│ [planned]               │ daily [built]                 │ every 15 min [built*]
-                    ▼                         ▼                               ▼
+   (EventBridge→SQS)│ [planned]; reconciler    │ daily [built]                 │ every 15 min [live]
+                    │ every 30 min [live]      ▼                               ▼
              shop_ingestor              shop_backup (Lambda)        shop_product_portfolio
-     orders [built], catalog/        S3 snapshots (Object Lock)   catalog projection, inventory
-     inventory/customers [planned]                                observations, SKU reservations,
-                    │ Redpanda events                             suppliers, operator UI
-                    ▼                                                    * built; not deployed
+     orders + lines [live], catalog/  S3 snapshots (Object Lock)   catalog, items, reservations,
+     inventory/customers [planned]                                suppliers, invoices → costs,
+                    │ RDS public (read by Portfolio)               item sales and margin, operator UI
+                    │ Redpanda events [planned]
+                    ▼
      shop_analytics ──► shop_notifier
                     ▲
      shop_platform (shared Go library) — imported by every Go service
@@ -53,7 +89,8 @@ Legend: **[built]** exists and is verified; **[planned]** decided in an ADR, not
 - **Upstream:** Shopify (webhooks + read-only GraphQL), SQS. **Downstream:** RDS core tables, Redpanda `commerce.*` events → `shop_analytics`; [planned] `catalog.*`, `inventory.changed` → `shop_product_portfolio`.
 - **Authoritative data:** orders and (planned) live catalog/inventory/customer state in RDS `public`.
 - **Writes:** its own tables in `public` (`tenants`, `shopify_stores`, `orders`, …), S3 raw archive, Redpanda. Never Shopify.
-- **Verification:** `make ci`. **Status:** not deployed.
+- **Verification:** `make ci`. **Status:** reconciler live since 2026-12-29 (CronJob `shop-ingestor-reconcile`, every 30 min; full backfill of 3,778 orders). Webhook receiver not deployed. shop_ingestor#46 (requires `read_products`) is merged but not promoted.
+- **Downstream reader:** Product Portfolio reads `orders` and `order_line_items` read-only for item sales.
 - **Hands off to:** Product Portfolio Agent when ADR-0016 catalog/inventory lands (catalog source handover, ADR-0017 §3).
 
 ### Analytics Agent — `shop_analytics`
@@ -72,16 +109,17 @@ Legend: **[built]** exists and is verified; **[planned]** decided in an ADR, not
 - **Start here:** `README.md`; ADR-0015.
 - **Upstream:** Shopify (own read-only app `DevMoto-BackUps`). **Downstream:** S3 only — never RDS or Redpanda.
 - **Writes:** `s3://commerce-intel-shop-backups-<acct>/<tenant>/<date>/` (Object Lock).
-- **Verification:** `make ci`; restores are manual. **Status:** live (Lambda outside EKS).
+- **Verification:** `make ci`; restores are manual. **Status:** code complete and verified against the real store (2026-12-02); AWS resources in review, so not running on a schedule yet.
 - **Note:** snapshots are history, not live state; Product Portfolio may cite them as evidence (as the SKU guideline review did) but must not load them as its catalog.
 
 ### Product Portfolio Agent — `shop_product_portfolio`
-- **Responsibility:** authenticated catalog list/detail (standalone, multi-variant, kits), inventory history, read-only unit economics, and the two operator write workflows: reserve a SKU; create a supplier and attach inventory items.
+- **Responsibility:** authenticated catalog list/detail (standalone, multi-variant, kits), items by SKU family with stock, sales, unit cost and gross margin, inventory history, unit economics, and the operator write workflows enumerated in `AllowedOperatorWrites` (`internal/web/surface_test.go`): SKU reservations, suppliers, invoice upload, re-extraction, review and approval into cost records (ADR-0020; its ADRs 0009–0011).
 - **Start here:** its `docs/agent-brief.md`, `SESSION.md`, `docs/adr/`; platform ADR-0017 and ADR-0018.
 - **Upstream:** Shopify via its own read-only app `DevMoto-ProductPortfolio` (interim, until the ingestor's ADR-0016 catalog exists); the SKU guideline in `shop_docs`; [planned] an authoritative kit BOM feed from Handled (none today → composition shown as unavailable).
-- **Downstream:** operators (UI). [accepted, ADR-0020; building] cost intelligence ([cost-intelligence/](cost-intelligence/README.md)): invoice documents in S3, extraction via Claude on Bedrock, approved cost records, supplier relationships, agreements; a read-only `v_approved_unit_costs` view for `shop_analytics` P&L.
+- **Status:** live in staging and production; invoice extraction by Claude on Bedrock (Sonnet 5.6 default, Fable 5.2 on request); owner rules in its `docs/extraction-rules.md`.
+- **Downstream:** operators (UI). [accepted, ADR-0020; built] cost intelligence ([cost-intelligence/](cost-intelligence/README.md)): invoice documents in S3, extraction via Claude on Bedrock, approved cost records, supplier relationships, agreements; a read-only `v_approved_unit_costs` view for `shop_analytics` P&L.
 - **Authoritative data:** SKU reservations, suppliers and supplier ↔ inventory item links, and (interim) inventory observations. Everything else it shows is a projection of Shopify.
-- **Writes:** only schema `product_portfolio` in RDS. Operator writes: `sku_reservations`, `suppliers`, `supplier_inventory_items`, `audit_events`. Sync writes: the catalog projection, observations, kit composition, reconciliation. **Never Shopify** (enforced by code, scope check and tests).
+- **Writes:** only schema `product_portfolio` in RDS (reads the ingestor's `public` tables read-only). Operator writes: the workflows in `AllowedOperatorWrites`, each audited. Sync writes: the catalog projection, observations, kit composition, reconciliation. **Never Shopify** (enforced by code, scope check and tests).
 - **Verification:** `make verify` (isolated Postgres + pinned Chromium; full suite). Container release check: `scripts/container-smoke.sh`.
 - **Hands off to:** Documentation Agent for guideline changes; Infrastructure/Deployment Agents for AWS resources and promotion; Ingestion Agent for the catalog-source handover.
 
@@ -99,12 +137,31 @@ Legend: **[built]** exists and is verified; **[planned]** decided in an ADR, not
 - **Responsibility:** the cluster's desired application state, synced by Flux (ADR-0013).
 - **Writes:** Kustomize manifests. No secrets in any form; promotion (image tag + digest) is a human PR; rollback is a revert.
 - **Verification:** `./scripts/validate.sh` (kustomize + kubeconform + security rules), also over prepared `apps/*` trees.
-- **Status:** no app wired in yet; `apps/commerce-intel/` (Product Portfolio) prepared.
+- **Status:** live. Product Portfolio (web, extract worker, sync) in `commerce-intel` and `devmoto-staging`; shop-ingestor reconciler in `commerce-intel`. Promotions pin tag and digest; staging first, verified, then production.
+
+### Identity Agent — `shop_keycloak`
+- **Responsibility:** Keycloak for DevMoto (ADR-0019): realm configuration as code, images, roles such as `cost_approver`, the post-deploy verification suite, identity runbooks.
+- **Start here:** its `CLAUDE.md`, `README.md`, ADR-0019, `docs/operations.md`.
+- **Writes:** realm config (never users, credentials or keys), images. Never applies or promotes.
+- **Verification:** `make verify`; `make verify-postdeploy` against staging before any production promotion.
+- **Status:** live in staging and production.
+- **Hands off to:** Infrastructure and Deployment Agents.
+
+### Account Baseline Agent — `landingzone`
+- **Responsibility:** management-account resources this platform uses: the Bedrock extraction invoker role and which models it may call; Bedrock data-retention settings are owner decisions recorded there.
+- **Start here:** `landingzone/SESSION.md`, `README.md`.
+- **Writes:** Terragrunt config. Plans only; the owner applies.
+
+### API and App Front End Agent — [proposed]
+- **Responsibility:** a JSON API (OpenAPI) over the services' domain logic, and an app-style front end (single-page app, async requests) that replaces the server-rendered pages screen by screen.
+- **Status:** planning. The plan goes to `docs/plans/` here as a draft PR; the repository and the split from the Product Portfolio Agent are decided there and then recorded in this map.
+- **Rules:** domain rules (approval checks, extraction rules, allowed writes) stay in the owning service; the front end displays and sends decisions, it never decides what is allowed.
 
 ### Governance — `github_policy-as-code`
 - Branch protection, required checks, secret scanning for every repo (ADR-0011). A new repo is added there before its first PR is merged.
 
 ## Cross-cutting rules for every agent
+The full list is in [`../CONTEXT.md`](../CONTEXT.md). In short:
 - Tenant scoping on every table, event and query (ADR-0007).
 - Secrets only in AWS Secrets Manager, read at runtime via Pod Identity; nothing secret in Git, env vars of manifests, or logs.
 - Infrastructure is never applied by an agent; production state changes go through the user.
