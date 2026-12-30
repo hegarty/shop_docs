@@ -23,7 +23,7 @@ Legend: **[built]** exists and is verified; **[live]** built and running in prod
 | Shared Library | `shop_platform` | built | Go libraries every service imports | each consumer, for bumps |
 | Ingestion | `shop_ingestor` | live (reconciler only) | orders, order lines, attribution in RDS `public` | Product Portfolio, Analytics (readers) |
 | Product Portfolio | `shop_product_portfolio` | live | catalog projection, items, SKU reservations, suppliers, invoices, extraction, approved costs, item sales and margin; schema `product_portfolio` | Infrastructure, Deployment, Identity, Ingestion |
-| API and App Front End | to be decided | proposed | JSON API contract; app-style front end | Product Portfolio (domain rules), Identity, Deployment |
+| API and App Front End | `shop_product_portfolio` (by path) | proposed ([plan](plans/api-and-app-frontend.md)) | `api/openapi.yaml`, `internal/api`, `internal/spa`, `web/`, `AllowedAPIWrites` | Product Portfolio (domain rules, writes), Identity, Deployment |
 | Analytics | `shop_analytics` | built, not deployed | scheduled analytics jobs | Notification |
 | Notification | `shop_notifier` | built, not deployed | delivering notifications | none |
 | Backup | `shop_backup` | live | daily catalog snapshots in S3 | Infrastructure |
@@ -152,10 +152,15 @@ Legend: **[built]** exists and is verified; **[live]** built and running in prod
 - **Start here:** `landingzone/SESSION.md`, `README.md`.
 - **Writes:** Terragrunt config. Plans only; the owner applies.
 
-### API and App Front End Agent — [proposed]
-- **Responsibility:** a JSON API (OpenAPI) over the services' domain logic, and an app-style front end (single-page app, async requests) that replaces the server-rendered pages screen by screen.
-- **Status:** planning. The plan goes to `docs/plans/` here as a draft PR; the repository and the split from the Product Portfolio Agent are decided there and then recorded in this map.
-- **Rules:** domain rules (approval checks, extraction rules, allowed writes) stay in the owning service; the front end displays and sends decisions, it never decides what is allowed.
+### API and App Front End Agent — `shop_product_portfolio` [proposed]
+- **Responsibility:** the JSON API (`/api/v1`, OpenAPI 3.1, spec-first) over Product Portfolio's domain packages, and the single-page app (React, TypeScript) that replaces the server-rendered pages screen by screen, invoice review first.
+- **Status:** planning. Plan: [`plans/api-and-app-frontend.md`](plans/api-and-app-frontend.md) (draft, for the owner's review). Becomes [planned] when its ADR 0012 is accepted.
+- **Repository:** `shop_product_portfolio`, split from the Product Portfolio Agent by path. A separate repository is the alternative (plan, decision D9).
+- **Writes:** `api/openapi.yaml`, `internal/api`, `internal/spa`, `web/`, `AllowedAPIWrites` (`internal/web/surface_test.go`), the Dockerfile's web stage, its ADR 0012 and the SPA rows of the acceptance matrix.
+- **Never writes:** domain packages, migrations, workers, `AllowedOperatorWrites`. Those stay with the Product Portfolio Agent. A new domain function or workflow is requested from it as a hand-off.
+- **Rules:** every API write maps to a workflow in `AllowedOperatorWrites`, with the same permission, audit, idempotency and version checks. Approval checks, extraction rules and allowed writes stay in the domain layer. The app displays checks and sends decisions; it never decides what is allowed.
+- **Verification:** `make verify` (including the front-end build and tests, once added).
+- **Hands off to:** Product Portfolio (domain changes, new workflows), Identity (API client scope and machine clients), Deployment (`API_ENABLED`, promotions, network policy).
 
 ### Governance — `github_policy-as-code`
 - Branch protection, required checks, secret scanning for every repo (ADR-0011). A new repo is added there before its first PR is merged.
