@@ -8,7 +8,7 @@ platform's own architecture and operating status, not anything a future paying c
 shouldn't see (there is currently no customer data in scope, so this is a low-stakes rule
 today, but keep it in mind as tenants are onboarded).
 
-**Last synced: 2026-12-30** (CONTEXT.md entry point and refreshed agent map; invoice cost intelligence live; see the 2026-12-30 update). **Before that 2026-12-29** (shop_ingestor deployed and backfilled; Product Portfolio item sales). **Before that 2026-12-28** (ingestor order lines, attribution and own Shopify app). **Previously 2026-11-29**, against live AWS (account 868150784168), GitHub, and
+**Last synced: 2026-12-30** (draft plan for the JSON API and app front end; CONTEXT.md entry point and refreshed agent map; invoice cost intelligence live; see the 2026-12-30 update). **Before that 2026-12-29** (shop_ingestor deployed and backfilled; Product Portfolio item sales). **Before that 2026-12-28** (ingestor order lines, attribution and own Shopify app). **Previously 2026-11-29**, against live AWS (account 868150784168), GitHub, and
 `eks-prod`/`eks-lifecycle`'s own `SESSION.md` files. Before this sync the file was last
 updated 2026-09-20 and had fallen two months behind the infrastructure work. The cluster
 repos keep their own detailed status; this file records only what this platform depends on.
@@ -67,6 +67,21 @@ CodeQL) is applied via
 `shop_*` repo — it sets `enforcement: active` instead of that tool's own `evaluate`
 default, since this account isn't on GitHub Enterprise). See
 [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md).
+
+## Update 2026-12-30 — plan: JSON API and app front end (draft PR)
+
+- **[`docs/plans/api-and-app-frontend.md`](docs/plans/api-and-app-frontend.md)** is the
+  draft plan for exposing Product Portfolio as `/api/v1` (OpenAPI 3.1, spec-first) and
+  replacing its HTML pages with a React single-page app, invoice review first. It was
+  read against shop_product_portfolio `70596eb`, shop_keycloak and eks-prod-gitops; no
+  code or live systems changed.
+- **Agent map:** the API and App Front End agent is proposed to work in
+  `shop_product_portfolio`, split by path from the Product Portfolio Agent. It stays
+  **proposed** until the owner accepts the plan.
+- **Open for the owner:** decisions D1–D12 in section 10 of the plan. D12 is the standard
+  `net/http` library with no web framework. The draft ADR-0022 also sets how services
+  talk to each other: events, read-only views, or the owning service's REST API with
+  client credentials. gRPC is used only if a later ADR adopts it.
 
 ## Update 2026-12-30 — shared context entry point and agent map
 
