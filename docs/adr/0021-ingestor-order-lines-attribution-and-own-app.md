@@ -15,7 +15,7 @@ pages: sales, total to date and attribution per SKU family; owner decisions J2 a
 | Deploy readiness: DB secret, tenant registration, throttling, backfill, release job | shop_ingestor#45 | `34b2771` |
 | Push role, promoted-image ECR rule | eks-prod#53 (eks-lifecycle#32 retains the role) | applied 2026-12-29 |
 | Reconciler CronJob | eks-prod-gitops#41 | `1f372bf` |
-| Require `read_products`, log granted scopes | shop_ingestor#46 | open |
+| Require `read_products`, log granted scopes | shop_ingestor#46 | `c0347f8` (not yet promoted) |
 
 ## Context
 The owner wants a P&L view per item: units sold over time and to date, what they sold
