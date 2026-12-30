@@ -374,6 +374,13 @@ These are the Identity Agent's changes, made through a PR in shop_keycloak:
 ## 4. Server architecture
 
 ### 4.1 One binary, one route table
+- **No web framework:** the API uses the standard `net/http` router, which has matched
+  on method and path parameters since Go 1.22 and already routes every page
+  (`internal/web/server.go:163`). `oapi-codegen` generates the server code for
+  `net/http` (`std-http`), so there is still one router and one middleware chain. Gin,
+  Echo and similar frameworks would mean rebuilding the route-table enforcement on a
+  second router, and their JSON binding works against decimal-string money. This is
+  decision D12.
 - **Layout:** `internal/api` holds the generated strict-server interface and thin
   handlers:
   - decode the JSON;
@@ -661,7 +668,7 @@ an owner decision first.
 | # | PR | Scope | Tests | ADR | Rollout and rollback | Owner |
 |---|---|---|---|---|---|---|
 | 0 | shop_docs: this plan, and the agent map | docs | trufflehog | none | merge | **approve plan** |
-| 1 | ADR 0012: API and SPA (proposed) | ADR, matrix rows reserved | docs_test | 0012 | none | **accept ADR, D1–D8** |
+| 1 | ADR 0012: API and SPA (proposed) | ADR, matrix rows reserved | docs_test | 0012 | none | **accept ADR, D1–D12** |
 | 2 | domain: `costs.Review.Lines()`, `documents.Correct`, reference lookup in `matching`, model allow-list in `documents` | moves code; no behavior change | existing browser tests unchanged; new unit tests | none | normal promotion; revert the image | |
 | 3 | domain: `valuation` and `items` packages; `sales` roll-ups; typed supplier errors | moves code | the same | none | the same | |
 | 4 | domain: keyset paging for products and documents | store | unit and integration | none | the same | |
@@ -707,8 +714,8 @@ an owner decision first.
 > the app, decides what blocks approval.
 
 ### 9.2 shop_docs ADR-0022: service APIs and browser apps (draft)
-> Write this one if a second service is expected to follow the same pattern; otherwise
-> ADR 0012 is enough and this becomes a pointer.
+> Worth writing even while Product Portfolio is the only service with an API: it also
+> sets how services talk to each other, which every service needs.
 
 > Platform services that offer an operator or machine API do so as OpenAPI 3.1, spec-first
 > JSON under `/api/v<n>`, with RFC 9457 problem responses, decimal-string money, cursor
@@ -721,6 +728,18 @@ an owner decision first.
 > owning service. A service gets its own API only when a consumer needs it; the operator
 > app reads other services' data through the service that already owns that view
 > (Product Portfolio reads the ingestor's orders read-only).
+>
+> Services talk to each other in three ways, in this order of preference: events on the
+> event bus (ADR-0002, ADR-0014) when another service needs to know that something
+> happened; read-only views or tables of the owning service's schema when it needs that
+> service's current data in bulk (as Product Portfolio reads the ingestor's orders, and
+> `shop_analytics` will read `v_approved_unit_costs`); and the owning service's REST
+> `/api/v<n>` with client credentials when it needs a synchronous answer, so person and
+> machine callers share one contract, one auth model and the same role, write and audit
+> checks. Services do not use gRPC or another RPC protocol; adopting one needs its own ADR,
+> justified by frequent, latency-sensitive synchronous calls or streaming between services
+> (ConnectRPC, which also speaks HTTP and JSON, is the first candidate then). APIs are
+> served with the language's standard HTTP library unless an ADR says otherwise.
 
 ### 9.3 shop_keycloak: ADR-0019 amendment (draft)
 > The realm adds a `devmoto-api` client scope (audience `devmoto-api`, client-role mapper
@@ -752,6 +771,7 @@ Each decision has a recommendation (**R**), the reason for it, and the alternati
 | D9 | Front-end location | **R:** `web/` in shop_product_portfolio | Atomic changes, one image, one test harness | A new `shop_app` repository (more reasonable once a second service has screens) |
 | D10 | End-to-end runner | **R:** keep go-rod | Same harness, one `make verify`, the matrix test keeps working | Playwright, with a Node-driven server and matrix references outside Go |
 | D11 | `make verify` needs Node | **R:** yes: `web-verify` inside `make verify`, Node pinned; `verify-go` for Go-only work | "make verify passes" must cover what ships | Keep Node out of `make verify` and run it only in CI |
+| D12 | Web framework for the API | **R:** none: standard `net/http` with `oapi-codegen` (`std-http`) and `kin-openapi` validation | The route table, its middleware and `TestRoutes_MutationSurface` already run on `net/http`; generated code covers binding and validation; fewer dependencies in a public repo | Gin or Echo (a second router and middleware chain, rebuilt enforcement, JSON-number binding); `chi` if a router library is ever wanted, since it keeps `net/http` handlers |
 
 **Risks:**
 1. **A logic move changes a displayed value.** Steps 2–3 move rules that decide what a

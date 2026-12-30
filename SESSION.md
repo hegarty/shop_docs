@@ -78,7 +78,10 @@ default, since this account isn't on GitHub Enterprise). See
 - **Agent map:** the API and App Front End agent is proposed to work in
   `shop_product_portfolio`, split by path from the Product Portfolio Agent. It stays
   **proposed** until the owner accepts the plan.
-- **Open for the owner:** decisions D1–D11 in section 10 of the plan.
+- **Open for the owner:** decisions D1–D12 in section 10 of the plan. D12 is the standard
+  `net/http` library with no web framework. The draft ADR-0022 also sets how services
+  talk to each other: events, read-only views, or the owning service's REST API with
+  client credentials. gRPC is used only if a later ADR adopts it.
 
 ## Update 2026-12-30 — shared context entry point and agent map
 
