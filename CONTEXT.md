@@ -26,7 +26,7 @@ a session started there gets the wider system before it narrows to its own work.
 | Platform decisions | [`docs/adr/`](docs/adr/README.md) |
 | How it runs and is deployed | [`docs/architecture.md`](docs/architecture.md), [`docs/deployment.md`](docs/deployment.md) |
 | A service's own state and decisions | that repository's `SESSION.md`, `docs/adr/` (or `ADR.md`) |
-| Plans not yet decided | [`docs/plans/`](docs/plans/) (API and app front end: draft) |
+| Plans not yet decided | [`docs/plans/`](docs/plans/) (API and app front end: accepted 2026-12-30, ADR-0022) |
 
 Each repository's `SESSION.md` is the truth for that repository. This file and
 `SESSION.md` here summarize across them and must not contradict them.

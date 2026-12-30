@@ -6,7 +6,7 @@
 `https://app.staging.devmoto.us`. Production went live on 2026-12-14: Keycloak at
 `https://auth.devmoto.us` and the app signing in through it at `https://app.devmoto.us`.
 *Amended 2026-12-14:* every hostname answers only an owner-maintained source allow-list
-(see "Source allow-list"). See "Rollout status" at the end, and "Amendments from the
+(see "Source allow-list"). *Amended 2026-12-30:* API clients for ADR-0022 (see the amendment). See "Rollout status" at the end, and "Amendments from the
 rollout" for what changed from the proposal.
 
 This ADR **partly supersedes ADR-0014**, which says the cluster has "no inbound internet
@@ -390,7 +390,25 @@ removing one input; nothing needs redesigning.
 - for users who move between networks, a private path (for example Tailscale) instead
   of a wider list.
 
-## Rollout status (2026-12-15)
+## Amendment 2026-12-30: API clients (ADR-0022)
+Accepted by the owner with the API and app plan (shop_docs#35, decisions D4 and D5).
+- **`devmoto-app` doesn't change:** the browser app uses it through the server-side
+  session. It keeps `serviceAccountsEnabled: false` and empty `webOrigins`.
+- **A client scope `devmoto-api`:** an audience mapper (`devmoto-api`) plus the
+  `devmoto-app` client-role mapper. Product Portfolio accepts bearer tokens only with
+  that audience and an allow-listed `azp`.
+- **One confidential client for each machine consumer** (`devmoto-api-<consumer>`):
+  service-account grant only, read-only roles. None is created until a named consumer
+  exists. Each secret is in Secrets Manager, with its `eks-lifecycle` retain entry in the
+  same change.
+- **Postdeploy checks**, run before each promotion:
+  - each API client's token has `aud=devmoto-api`, only its expected roles, and a
+    lifetime of 300 s;
+  - a machine token can read but cannot write;
+  - `devmoto-app` is unchanged.
+- **Sessions don't change:** the session is 12 h from sign-in, Keycloak's SSO session is
+  at most 12 h, and roles are fixed at sign-in.
+
 - **Done:**
   - Staging (2026-12-13): `make verify-postdeploy` passed 22/22.
   - Production (2026-12-14): Keycloak live at `https://auth.devmoto.us`. The production

@@ -1,7 +1,9 @@
 # Plan: a JSON API and an app-style front end
 
-**Status:** draft for the owner's review (2026-12-30). Nothing here is decided until the
-owner approves it. Decisions become ADRs (section 9).
+**Status:** accepted by the owner on 2026-12-30, with every recommendation (D1–D12 in
+section 10). The platform decision is [ADR-0022](../adr/0022-service-apis-and-browser-apps.md);
+identity is the [ADR-0019 amendment of 2026-12-30](../adr/0019-keycloak-identity-provider.md).
+Product Portfolio records its part in its ADR 0012 (step 1). The work follows section 8.
 **Role:** API and App Front End Agent ([`agent-topology.md`](../agent-topology.md)).
 **Read against:** shop_product_portfolio `main` at `70596eb`, shop_keycloak and
 eks-prod-gitops `main` on 2026-12-30. File references are `repo/path:line`.

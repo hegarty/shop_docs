@@ -23,7 +23,7 @@ Legend: **[built]** exists and is verified; **[live]** built and running in prod
 | Shared Library | `shop_platform` | built | Go libraries every service imports | each consumer, for bumps |
 | Ingestion | `shop_ingestor` | live (reconciler only) | orders, order lines, attribution in RDS `public` | Product Portfolio, Analytics (readers) |
 | Product Portfolio | `shop_product_portfolio` | live | catalog projection, items, SKU reservations, suppliers, invoices, extraction, approved costs, item sales and margin; schema `product_portfolio` | Infrastructure, Deployment, Identity, Ingestion |
-| API and App Front End | `shop_product_portfolio` (by path) | proposed ([plan](plans/api-and-app-frontend.md)) | `api/openapi.yaml`, `internal/api`, `internal/spa`, `web/`, `AllowedAPIWrites` | Product Portfolio (domain rules, writes), Identity, Deployment |
+| API and App Front End | `shop_product_portfolio` (by path) | planned ([plan](plans/api-and-app-frontend.md), ADR-0022) | `api/openapi.yaml`, `internal/api`, `internal/spa`, `web/`, `AllowedAPIWrites` | Product Portfolio (domain rules, writes), Identity, Deployment |
 | Analytics | `shop_analytics` | built, not deployed | scheduled analytics jobs | Notification |
 | Notification | `shop_notifier` | built, not deployed | delivering notifications | none |
 | Backup | `shop_backup` | live | daily catalog snapshots in S3 | Infrastructure |
@@ -41,7 +41,7 @@ Legend: **[built]** exists and is verified; **[live]** built and running in prod
           │                                                   ▲      │       ▲
           └──────────────► Product Portfolio (catalog sync) ──┘      │       └── Account Baseline (Bedrock role)
                                                                      ▼
-                                            [proposed] API and App Front End
+                                             [planned] API and App Front End
  Infrastructure ─► Lifecycle (apply, retain)      Deployment (Flux) ─► staging ─► production
  Platform Documentation: CONTEXT, ADRs, this map ── read by every agent
 ```
@@ -152,9 +152,9 @@ Legend: **[built]** exists and is verified; **[live]** built and running in prod
 - **Start here:** `landingzone/SESSION.md`, `README.md`.
 - **Writes:** Terragrunt config. Plans only; the owner applies.
 
-### API and App Front End Agent — `shop_product_portfolio` [proposed]
+### API and App Front End Agent — `shop_product_portfolio` [planned]
 - **Responsibility:** the JSON API (`/api/v1`, OpenAPI 3.1, spec-first) over Product Portfolio's domain packages, and the single-page app (React, TypeScript) that replaces the server-rendered pages screen by screen, invoice review first.
-- **Status:** planning. Plan: [`plans/api-and-app-frontend.md`](plans/api-and-app-frontend.md) (draft, for the owner's review). Becomes [planned] when its ADR 0012 is accepted.
+- **Status:** plan accepted by the owner on 2026-12-30 ([`plans/api-and-app-frontend.md`](plans/api-and-app-frontend.md), D1–D12; [ADR-0022](adr/0022-service-apis-and-browser-apps.md)). Nothing built yet. Next: Product Portfolio's ADR 0012 (step 1) and moving the domain logic out of `internal/web` (steps 2–4), which are the Product Portfolio Agent's PRs.
 - **Repository:** `shop_product_portfolio`, split from the Product Portfolio Agent by path. A separate repository is the alternative (plan, decision D9).
 - **Writes:** `api/openapi.yaml`, `internal/api`, `internal/spa`, `web/`, `AllowedAPIWrites` (`internal/web/surface_test.go`), the Dockerfile's web stage, its ADR 0012 and the SPA rows of the acceptance matrix.
 - **Never writes:** domain packages, migrations, workers, `AllowedOperatorWrites`. Those stay with the Product Portfolio Agent. A new domain function or workflow is requested from it as a hand-off.
