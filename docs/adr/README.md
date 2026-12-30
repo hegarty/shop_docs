@@ -24,3 +24,4 @@ every choice made.
 - [0019 - Keycloak as the DevMoto identity provider, runtime-independent (partly supersedes ADR-0014 ingress)](0019-keycloak-identity-provider.md)
 - [0020 - Product cost intelligence lives in Product Portfolio](0020-cost-intelligence-in-product-portfolio.md)
 - [0021 - Ingestor order lines, last-visit attribution, own Shopify app and per-service migration tables](0021-ingestor-order-lines-attribution-and-own-app.md)
+- [0022 - Advertising service, Google Ads MVP (create paused, read reports)](0022-advertising-service-google-ads-mvp.md)

@@ -8,7 +8,7 @@ platform's own architecture and operating status, not anything a future paying c
 shouldn't see (there is currently no customer data in scope, so this is a low-stakes rule
 today, but keep it in mind as tenants are onboarded).
 
-**Last synced: 2026-12-30** (draft plan for the JSON API and app front end; CONTEXT.md entry point and refreshed agent map; invoice cost intelligence live; see the 2026-12-30 update). **Before that 2026-12-29** (shop_ingestor deployed and backfilled; Product Portfolio item sales). **Before that 2026-12-28** (ingestor order lines, attribution and own Shopify app). **Previously 2026-11-29**, against live AWS (account 868150784168), GitHub, and
+**Last synced: 2026-12-30** (advertising: ADR-0022 accepted, plan and campaign proposal; draft plan for the JSON API and app front end; CONTEXT.md entry point and refreshed agent map; invoice cost intelligence live; see the 2026-12-30 update). **Before that 2026-12-29** (shop_ingestor deployed and backfilled; Product Portfolio item sales). **Before that 2026-12-28** (ingestor order lines, attribution and own Shopify app). **Previously 2026-11-29**, against live AWS (account 868150784168), GitHub, and
 `eks-prod`/`eks-lifecycle`'s own `SESSION.md` files. Before this sync the file was last
 updated 2026-09-20 and had fallen two months behind the infrastructure work. The cluster
 repos keep their own detailed status; this file records only what this platform depends on.
@@ -67,6 +67,23 @@ CodeQL) is applied via
 `shop_*` repo — it sets `enforcement: active` instead of that tool's own `evaluate`
 default, since this account isn't on GitHub Enterprise). See
 [ADR-0011](docs/adr/0011-github-repo-governance-via-policy-as-code.md).
+
+## Update 2026-12-30 — plan: advertising intelligence (draft PR)
+
+- **[`docs/plans/advertising-intelligence/`](docs/plans/advertising-intelligence/README.md)**:
+  a foot peg pilot campaign proposal (Standard Shopping) for the owner's approval, a console
+  runbook (tracking checks, launch, monitoring, API access), architecture for a read-only
+  Google Ads ingestion service, and roadmap M1–M8.
+- **Found:** no Google Ads or Merchant Center integration anywhere on the platform. The
+  ingestor's last-visit UTM attribution (`paid_search`) is the existing join point; a Final
+  URL suffix puts the campaign ID in `utm_campaign`. Google retired developer tokens on
+  2026-09-09. API access levels now belong to the Cloud project (Explorer is enough for
+  reporting; Keyword Planner needs Basic, which needs brand verification).
+- **Agent map:** an Advertising agent in `shop_advertising` is **planned** (ADR-0022, accepted 2026-12-30). The repository was created private and empty. On GitHub Free, rulesets on private repos return 403. The owner moves to Pro 2026-12-31, then governance runs `plan`/`apply`/`verify`. Note: `audit` reports the skipped repo as "compliant — no findings" (github_policy-as-code#20).
+- **Owner done 2026-12-30:** Cloud project `devmoto-ads`, service account with Standard access in Google Ads, Explorer granted, key in `commerce-intel/google-ads/devmoto` (created by hand; to be imported into eks-prod with a retain entry).
+- **Open for the owner:** campaign approval and budget (CAMPAIGN_PROPOSAL §8); the eks-prod request in ADR-0022. Not checked:
+  the live Google account, feed and secrets (no access from this session). No code,
+  infrastructure, campaigns or live systems changed.
 
 ## Update 2026-12-30 — plan: JSON API and app front end (draft PR)
 
