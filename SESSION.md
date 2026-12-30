@@ -29,7 +29,7 @@ day one to grow into a multi-tenant commerce-intelligence product. Full architec
 | [`hegarty/shop_ingestor`](https://github.com/hegarty/shop_ingestor) | Webhook receiver, normalization, reconciliation; order lines with variant/SKU/net sales and last-visit attribution (ADR-0021) | 🟢 reconciler deployed 2026-12-29 (every 30 min, `v20261229-34b2771d8e5f`); webhook receiver not deployed |
 | [`hegarty/shop_analytics`](https://github.com/hegarty/shop_analytics) | Scheduler + analytics worker framework | ✅ implemented, CI green, **not deployed** |
 | [`hegarty/shop_notifier`](https://github.com/hegarty/shop_notifier) | Notification delivery | ✅ implemented, CI green (log-only Sender), **not deployed** |
-| [`hegarty/shop_backup`](https://github.com/hegarty/shop_backup) | Daily product + inventory backups to S3 (re-importable CSVs), Lambda outside EKS — ADR-0015 | 🟡 scaffold, governed; export not built yet |
+| [`hegarty/shop_backup`](https://github.com/hegarty/shop_backup) | Daily product + inventory backups to S3 (re-importable CSVs), Lambda outside EKS — ADR-0015 | 🟢 live since 2026-12-03 (Lambda `shop-backup-devmoto`, daily 03:00 New York, alarms OK) |
 | [`hegarty/shop_product_portfolio`](https://github.com/hegarty/shop_product_portfolio) | Operator catalog view, items, SKU reservations, suppliers, invoices → approved costs, item sales and margin — ADR-0017, ADR-0020 | 🟢 production and staging `v20261229-70596ebb540d` (2026-12-29); syncing every 15 min |
 | [`hegarty/shop_keycloak`](https://github.com/hegarty/shop_keycloak) | DevMoto identity: Keycloak realm config as code, images, post-deploy suite, runbooks — ADR-0019 | 🟢 staging and production live; postdeploy suite run before each Product Portfolio promotion |
 | [`hegarty/shop_docs`](https://github.com/hegarty/shop_docs) | This repo — architecture, ADRs, runbook, roadmap | ✅ |
@@ -76,8 +76,10 @@ default, since this account isn't on GitHub Enterprise). See
   `@../shop_docs/CONTEXT.md` (shop_product_portfolio first).
 - **`docs/agent-topology.md`** opens with an agent map (status, ownership, hand-offs) and
   adds the Identity, Account Baseline and proposed API and App Front End agents. Statuses
-  corrected: the ingestor reconciler, Product Portfolio and Flux deployment are live;
-  shop_backup is not running yet (AWS resources in review).
+  corrected: the ingestor reconciler, Product Portfolio, Flux deployment and shop_backup
+  are live. shop_backup (checked against AWS 2026-12-30): Lambda `shop-backup-devmoto`
+  runs daily at 03:00 New York, no errors since 2026-12-03, a snapshot every day, alarms
+  OK. Its README still said "AWS resources in review" (corrected in shop_backup).
 - **Product Portfolio since 2026-12-29** (details in its `SESSION.md` and ADRs 0009–0011):
   invoice upload, extraction by Claude on Bedrock (Sonnet 5.6 default, Fable 5.2 on
   request; Fable needed Bedrock data retention `aws_review`, set by the owner), re-extract
