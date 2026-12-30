@@ -26,7 +26,7 @@ Legend: **[built]** exists and is verified; **[live]** built and running in prod
 | API and App Front End | to be decided | proposed | JSON API contract; app-style front end | Product Portfolio (domain rules), Identity, Deployment |
 | Analytics | `shop_analytics` | built, not deployed | scheduled analytics jobs | Notification |
 | Notification | `shop_notifier` | built, not deployed | delivering notifications | none |
-| Backup | `shop_backup` | built, AWS resources in review | daily catalog snapshots in S3 | Infrastructure |
+| Backup | `shop_backup` | live | daily catalog snapshots in S3 | Infrastructure |
 | Identity | `shop_keycloak` | live | Keycloak realms, clients, roles, postdeploy suite | Infrastructure, Deployment |
 | Infrastructure | `eks-prod` (+ `terraform`) | live | AWS resources for the cluster and services | Lifecycle |
 | Lifecycle | `eks-lifecycle` | live | bringing eks-prod up and down; retain list | none |
@@ -109,7 +109,7 @@ Legend: **[built]** exists and is verified; **[live]** built and running in prod
 - **Start here:** `README.md`; ADR-0015.
 - **Upstream:** Shopify (own read-only app `DevMoto-BackUps`). **Downstream:** S3 only — never RDS or Redpanda.
 - **Writes:** `s3://commerce-intel-shop-backups-<acct>/<tenant>/<date>/` (Object Lock).
-- **Verification:** `make ci`; restores are manual. **Status:** code complete and verified against the real store (2026-12-02); AWS resources in review, so not running on a schedule yet.
+- **Verification:** `make ci`; restores are manual. **Status:** live since 2026-12-03. Lambda `shop-backup-devmoto`, EventBridge schedule daily at 03:00 America/New_York; checked 2026-12-30: one run a day with no errors since 2026-12-03, a snapshot for every day, both alarms (`errors`, `no-snapshot`) OK.
 - **Note:** snapshots are history, not live state; Product Portfolio may cite them as evidence (as the SKU guideline review did) but must not load them as its catalog.
 
 ### Product Portfolio Agent — `shop_product_portfolio`
