@@ -8,10 +8,12 @@
 |---|---|---|
 | Cloud project `devmoto-ads`, service account `devmoto-ads-mvp` (Standard access in Google Ads), Explorer granted | owner, consoles | done 2026-12-30 |
 | Secret `commerce-intel/google-ads/devmoto`, created by hand with its value | owner | done 2026-12-30 |
-| Import the secret into a unit, retain entry | eks-prod, eks-lifecycle | to do |
+| Import the secret into a unit (`secrets/google_ads_devmoto`) | eks-prod#55 | applied 2026-12-31 |
 | Repository `shop_advertising` (private) | created 2026-12-30 with `github-security-controller repo create`; empty | done |
 | Governance: initial commit, then `plan`/`apply`/`verify` | github_policy-as-code | blocked until GitHub Pro (owner, planned 2026-12-31): rulesets on private repos return 403 on Free |
-| ECR, GitHub push role, Pod Identity role reading only that secret; retain entries | eks-prod, eks-lifecycle | to do |
+| ECR `commerce-intel/shop-advertising`, push role `github-shop-advertising-ecr-push`, Pod Identity role `eks-prod-shop-advertising` (only `GetSecretValue` on that secret) | eks-prod#55 | applied 2026-12-31 |
+| Retain entries for all four units (first retained `pod_identity` unit) | eks-lifecycle#33 | merged 2026-12-31 |
+| Add `ecr/shop-advertising` to the gitops image check and promote roles | eks-prod | to do, after the first image |
 | MVP: `check`, `launch`, `report` | shop_advertising | to do |
 | Launch Job and report CronJob | eks-prod-gitops | to do |
 

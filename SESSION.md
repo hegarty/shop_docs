@@ -80,8 +80,9 @@ default, since this account isn't on GitHub Enterprise). See
   2026-09-09. API access levels now belong to the Cloud project (Explorer is enough for
   reporting; Keyword Planner needs Basic, which needs brand verification).
 - **Agent map:** an Advertising agent in `shop_advertising` is **planned** (ADR-0022, accepted 2026-12-30). The repository was created private and empty. On GitHub Free, rulesets on private repos return 403. The owner moves to Pro 2026-12-31, then governance runs `plan`/`apply`/`verify`. Note: `audit` reports the skipped repo as "compliant — no findings" (github_policy-as-code#20).
-- **Owner done 2026-12-30:** Cloud project `devmoto-ads`, service account with Standard access in Google Ads, Explorer granted, key in `commerce-intel/google-ads/devmoto` (created by hand; to be imported into eks-prod with a retain entry).
-- **Open for the owner:** campaign approval and budget (CAMPAIGN_PROPOSAL §8); the eks-prod request in ADR-0022. Not checked:
+- **Owner done 2026-12-30:** Cloud project `devmoto-ads`, service account with Standard access in Google Ads, Explorer granted, key in `commerce-intel/google-ads/devmoto`.
+- **2026-12-31, checked against AWS:** eks-prod#55 applied. The secret is imported into `secrets/google_ads_devmoto`; added ECR `commerce-intel/shop-advertising`, push role `github-shop-advertising-ecr-push` and Pod Identity role `eks-prod-shop-advertising` (association for SA `shop-advertising` in `commerce-intel`, only `GetSecretValue` on that secret). All four are retained (eks-lifecycle#33).
+- **Open for the owner:** campaign approval and budget (CAMPAIGN_PROPOSAL §8); GitHub Pro and governance on shop_advertising. Not checked:
   the live Google account, feed and secrets (no access from this session). No code,
   infrastructure, campaigns or live systems changed.
 

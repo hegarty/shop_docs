@@ -16,10 +16,12 @@ Record pass / fail / blocked and dates only. No figures, budgets or store data (
 | Cloud project `devmoto-ads` | **done** (owner, 2026-12-30) | |
 | Service account `devmoto-ads-mvp`, added in Google Ads with Standard access | **done** (owner, 2026-12-30) | Google Ads warns it is outside the account's allowed domains. Access still works; add the domain in Admin → Security → Allowed domains to clear it |
 | JSON key in secret | **done** (owner, 2026-12-30) | Checked by describe only (value not read): one current version |
-| Secret `commerce-intel/google-ads/devmoto` | **exists, unmanaged** | Created by hand 2026-12-30; no tags; not in eks-prod or the retain list. Import into a unit + retain entry (ADR-0022) |
-| Pod Identity role, ECR, push role | not yet | Infrastructure agent (eks-prod) |
+| Secret `commerce-intel/google-ads/devmoto` | **managed** (2026-12-31) | Imported into `secrets/google_ads_devmoto` (eks-prod#55); retained (eks-lifecycle#33); one version, value not read |
+| ECR `commerce-intel/shop-advertising` | **done** (2026-12-31) | eks-prod#55; retained |
+| Push role `github-shop-advertising-ecr-push` | **done** (2026-12-31) | Trusts `main` of shop_advertising only. Until GitHub Pro rulesets exist, any push to `main` can use it |
+| Pod Identity role `eks-prod-shop-advertising` + association for SA `shop-advertising` | **done** (2026-12-31) | Only `GetSecretValue` on the Google Ads secret (checked by eks-prod with `simulate-principal-policy`); retained |
 | Repository `hegarty/shop_advertising` | **created, private, empty** (2026-12-30) | No rulesets until GitHub Pro (owner, 2026-12-31); no pushes until `plan`/`apply`/`verify` pass |
 | Advertising service code | not started | ROADMAP §0 |
 
 ## Next
-ADR-0022 accepted 2026-12-30; the hand-offs in its table.
+GitHub Pro → governance on shop_advertising; then the MVP build (`check` first); campaign spec approval before `launch`.
