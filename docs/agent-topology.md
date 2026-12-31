@@ -24,6 +24,7 @@ Legend: **[built]** exists and is verified; **[live]** built and running in prod
 | Ingestion | `shop_ingestor` | live (reconciler only) | orders, order lines, attribution in RDS `public` | Product Portfolio, Analytics (readers) |
 | Product Portfolio | `shop_product_portfolio` | live | catalog projection, items, SKU reservations, suppliers, invoices, extraction, approved costs, item sales and margin; schema `product_portfolio` | Infrastructure, Deployment, Identity, Ingestion |
 | API and App Front End | `shop_product_portfolio` (by path) | proposed ([plan](plans/api-and-app-frontend.md)) | `api/openapi.yaml`, `internal/api`, `internal/spa`, `web/`, `AllowedAPIWrites` | Product Portfolio (domain rules, writes), Identity, Deployment |
+| Advertising | `shop_advertising` (private, empty; AWS units live 2026-12-31) | planned ([ADR-0022](adr/0022-advertising-service-google-ads-mvp.md), [plan](plans/advertising-intelligence/README.md)) | read-only Google Ads ingestion, product ad profiles, profit after ads, recommendations; later approved writes to Google Ads; schema `advertising` | Ingestion (UTM), Product Portfolio (costs, stock), Finance (cash), Identity, Infrastructure, Deployment |
 | Analytics | `shop_analytics` | built, not deployed | scheduled analytics jobs | Notification |
 | Notification | `shop_notifier` | built, not deployed | delivering notifications | none |
 | Backup | `shop_backup` | live | daily catalog snapshots in S3 | Infrastructure |
@@ -161,6 +162,12 @@ Legend: **[built]** exists and is verified; **[live]** built and running in prod
 - **Rules:** every API write maps to a workflow in `AllowedOperatorWrites`, with the same permission, audit, idempotency and version checks. Approval checks, extraction rules and allowed writes stay in the domain layer. The app displays checks and sends decisions; it never decides what is allowed.
 - **Verification:** `make verify` (including the front-end build and tests, once added).
 - **Hands off to:** Product Portfolio (domain changes, new workflows), Identity (API client scope and machine clients), Deployment (`API_ENABLED`, promotions, network policy).
+
+### Advertising Agent — `shop_advertising` [planned]
+- **Responsibility:** Google Ads reporting ingestion (API v26, read-only), versioned per-SKU advertising profiles, deterministic profit-after-advertising metrics, Claude-on-Bedrock recommendations for owner approval; from M6 only, approved changes to Google Ads through a guarded executor.
+- **Status:** planned ([ADR-0022](adr/0022-advertising-service-google-ads-mvp.md), accepted 2026-12-30). Repository created private and empty. AWS units applied 2026-12-31 (eks-prod#55, retained by eks-lifecycle#33): secret, ECR `commerce-intel/shop-advertising`, push role, Pod Identity role `eks-prod-shop-advertising`. Governance waits for GitHub Pro (rulesets on private repos are refused on Free). MVP: `check`, `launch` (creates the campaign paused), `report`. The owner enables spend in the console.
+- **Writes (once it exists):** its own repository; schema `advertising`. Never Shopify. Google Ads writes: the MVP's create-paused launch only (ADR-0022), then from M6 only approved changes, with a separate write service account.
+- **Reads:** `public` orders and lines with UTM attribution (ingestor); `product_portfolio` approved costs and stock; [later] `finance` cash position.
 
 ### Governance — `github_policy-as-code`
 - Branch protection, required checks, secret scanning for every repo (ADR-0011). A new repo is added there before its first PR is merged.
